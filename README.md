@@ -1,4 +1,4 @@
-# SWELL — Reverse Reverb (VST3 / AU)  ·  v2.1
+# SWELL — Reverse Reverb (VST3 / AU)  ·  v2.2
 
 *by @sevyondatracks*
 
@@ -19,31 +19,39 @@ Le plugin convolue le signal avec une réponse impulsionnelle de reverb **invers
 Il déclare sa latence à FL Studio (= durée de la montée), et FL la compense automatiquement :
 la montée arrive donc *avant* la note, en temps réel, sur n'importe quelle piste.
 
+## Caractère (barre du haut)
+
+| Caractère | Son |
+|---|---|
+| **ROOM** | Petite pièce : montée serrée, réflexions précoces qui "flamment" sur le coup (snare, perc) |
+| **HALL** | Grande salle dense et profonde (par défaut) |
+| **PLATE** | Plaque brillante et soyeuse, très diffuse (voix, snare) |
+| **CLOUD** | Nappe énorme et floue qui inspire juste avant le transient (pads, ghosts) |
+| **CLASSIC** | Le son d'origine v2 (bruit filtré). Les projets et presets v2 s'ouvrent en CLASSIC |
+
+Les caractères ROOM → CLOUD utilisent un vrai moteur de salle (FDN 16 lignes + diffusion) :
+les aigus meurent plus vite que les basses, la stéréo est décorrélée et les retards
+sont légèrement modulés (pas de résonance métallique).
+
 ## Réglages
 
 | Bouton | Rôle |
 |---|---|
-| **LENGTH** | Durée de la montée. SYNC coupé : en secondes (0,1 → 4 s). SYNC allumé : le même bouton choisit une valeur de note calée sur le tempo (1/16 → 2 mesures, 1/2 par défaut) |
+| **Length** | Durée de la montée. SYNC coupé : en secondes (0,1 → 4 s). SYNC allumé : le même bouton choisit une valeur de note calée sur le tempo (1/16 → 2 mesures, 1/2 par défaut) |
 | **SHAPE** | 0 % = montée longue et progressive, 100 % = montée tardive qui "aspire" d'un coup |
 | **TONE** | Sombre ↔ brillant |
 | **LOW CUT** | Coupe le bas de la reverb (garde les basses propres) |
 | **WIDTH** | Mono ↔ stéréo large |
-| **MIX** | 0 % = dry, 50 % = dry + reverb à fond, 100 % = reverb seule |
+| **DUCK** | La reverb s'efface pendant que le son joue et ne fleurit que dans les silences (la montée avant le transient n'est jamais atténuée). Temps réel seulement |
+| **Mix** | 0 % = dry, 50 % = dry + reverb à fond, 100 % = reverb seule |
 | **OUTPUT** | Volume de sortie |
 
-## ADVANCED : Gap + gate rythmique (optionnel)
+## More : Gap, gate, low cut, output
 
-Le bouton **ADVANCED** (en haut à gauche) remplace la rangée du bas par ces réglages.
-Quand le gate est actif, le bouton l'indique même fermé (ex. « ADVANCED · GATE 1/16 »).
-
-| Réglage | Rôle |
-|---|---|
-| **GAP** | Petit silence entre la fin de la montée et le transient (0–500 ms) |
-| **GATE** | Off, 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 : hache la montée en rythme ("wou-wou-wou") |
-| **GATE DEPTH** | Intensité du hachage (0 % = aucun effet). Visible quand le gate est actif |
-| **GATE SMOOTH** | 0 % = découpe sèche (stutter), 100 % = vague douce |
-
-Le gate est calé sur le tempo et toujours **ouvert pile au transient**.
+Le bouton **More** (en bas à gauche) remplace la rangée de boutons par :
+**Low cut**, **Gap** (silence avant le transient, 0–500 ms), **Gate** (Off, 1/4 … 1/32, hache la montée
+en rythme), **Depth** et **Smooth** (intensité et douceur du gate), **Output**.
+Quand le gate est actif, le bouton l'indique même fermé (« More · gate on »).
 
 ## Mode Render → Playlist
 
@@ -66,14 +74,15 @@ Les clips sont aussi enregistrés dans *Musique/Swell Reverse* (bouton **FOLDER*
 Menu en haut à droite : presets d'usine (Vocal Swell, Snare Suck, Afro Perc Wou, Stutter 1/16…)
 et **SAVE** pour tes propres presets, rangés dans *Musique/Swell Reverse/Presets*.
 
-## Interface
+## Interface (v2.2, épurée)
 
-- **?** : aide intégrée (à quoi sert chaque élément, mode d'emploi).
-- **SETTINGS** : couleur de l'interface (9 couleurs), taille de la fenêtre (75–150 %), infobulles.
-  La fenêtre est aussi redimensionnable par le coin en bas à droite.
+- En haut : salles (Room, Hall, Plate, Cloud, Classic) et **Sync**.
+- Au centre : le clip. Glisse un sample dessus (ou clique pour en charger un).
+- Trois actions : **Capture**, **Preview**, **Drag to playlist**.
+- Six boutons : Length, Shape, Tone, Width, Duck, Mix (et **More** pour le reste).
+- Menu **•••** : sauvegarder un preset, dossiers, aide, réglages (couleur, taille, infobulles).
 - Double-clic sur un bouton = valeur par défaut · Cmd + glisser = réglage fin.
-- **BYPASS** : coupe l'effet sans changer la latence (relié au bypass de FL).
-- Vumètre de sortie (OUT) à droite de la courbe.
+- Le bypass passe par celui de ton DAW (la latence reste la même).
 
 ## Installer sur Mac
 
@@ -110,6 +119,8 @@ bash scripts/build_mac.sh   # compile + installe
 - `Tests/RenderTest.cpp` : banc de test hors-ligne qui vérifie que la montée culmine sur le transient.
 
 ## Historique
+- **2.2** : nouveau moteur de reverb (Room, Hall, Plate, Cloud + Classic), réglage Duck,
+  coupe-bas 24 dB/oct, 5 nouveaux presets d'usine, interface épurée.
 - **2.0** : pré-écoute, settings (couleur, taille, infobulles), aide intégrée, bypass, vumètre,
   presets < >, fenêtre redimensionnable, installateur .pkg.
 - **1.2** : re-rendu automatique du clip quand un réglage change.

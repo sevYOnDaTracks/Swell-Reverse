@@ -88,6 +88,35 @@ int main (int argc, char** argv)
 {
     swell::Licence::unlockForTesting(); // rendu hors ligne, sans fichier de licence
     ScopedJuceInitialiser_GUI init;
+
+    // Capture pour le visuel boutique : SWELL_COVER_SAMPLE=<voix.wav> SwellTest <dossier>
+    if (auto sample = SystemStats::getEnvironmentVariable ("SWELL_COVER_SAMPLE", {}); sample.isNotEmpty())
+    {
+        const File out (argc > 1 ? String (argv[1]) : File::getCurrentWorkingDirectory().getFullPathName());
+        auto& pf = SwellSettings::file();
+        const auto savedAccent = pf.getValue ("accent");
+        pf.setValue ("accent", Colour (0xffff7a3d).toString());   // orange d'origine
+        {
+            SwellAudioProcessor p;
+            p.setPlayConfigDetails (2, 2, 48000.0, 512);
+            p.prepareToPlay (48000.0, 512);
+            p.loadFactoryPreset (1);   // Vocal Swell
+            p.renderFromFile (File (sample));
+            MessageManager::getInstance()->runDispatchLoopUntil (200);
+            for (int i = 0; i < 200 && p.getRenderInfo().busy; ++i) Thread::sleep (50);
+            std::unique_ptr<AudioProcessorEditor> ed (p.createEditor());
+            ed->setSize (SwellMainView::designW, SwellMainView::designH);
+            MessageManager::getInstance()->runDispatchLoopUntil (600);
+            auto* view = ed->getChildComponent (0);   // la vue seule : sans la poignée de redimensionnement
+            auto img = view->createComponentSnapshot (view->getLocalBounds(), true, 2.5f);
+            auto f = out.getChildFile ("ui_cover.png"); f.deleteFile();
+            FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
+        }
+        if (savedAccent.isNotEmpty()) pf.setValue ("accent", savedAccent); else pf.removeValue ("accent");
+        pf.saveIfNeeded();
+        std::printf ("cover capture done\n");
+        return 0;
+    }
     const File outDir (argc > 1 ? String (argv[1]) : File::getCurrentWorkingDirectory().getFullPathName());
     const double sr = 48000.0;
     const std::vector<double> hits { 1.5, 3.5 };
@@ -238,6 +267,75 @@ int main (int argc, char** argv)
         ok &= second.existsAsFile() && second != first;
     }
 
+    // --- Test 9 : chaque caractère culmine au transient, stéréo décorrélée, pas de saturation
+    for (int c = 0; c < (int) IRBuilder::numCharacters; ++c)
+    {
+        SwellAudioProcessor p;
+        setParam (p, ParamID::character, (float) c);
+        setParam (p, ParamID::sync, 1.0f);
+        setParam (p, ParamID::division, 3.0f);
+        setParam (p, ParamID::mix, 1.0f);
+        int lat = 0;
+        auto out = render (p, input, sr, lat);
+        const auto name = IRBuilder::characterNames()[c];
+        writeWav (outDir.getChildFile ("10_char_" + name + "_wet.wav"), out, sr);
+
+        const int h = (int) (hits[0] * sr);
+        int peakIdx = 0; float peak = 0;
+        for (int n = h - 60000; n < h + 24000; ++n)
+            if (std::abs (out.getSample (0, n)) > peak) { peak = std::abs (out.getSample (0, n)); peakIdx = n; }
+        double sl = 0, sr2 = 0, slr = 0;
+        for (int n = h - 48000; n < h; ++n)
+        {
+            const double a = out.getSample (0, n), b = out.getSample (1, n);
+            sl += a * a; sr2 += b * b; slr += a * b;
+        }
+        const double corr = slr / std::sqrt (sl * sr2 + 1e-20);
+        auto rms = [&] (int a, int b) { double q = 0; for (int n = a; n < b; ++n) q += out.getSample (0, n) * out.getSample (0, n); return std::sqrt (q / (b - a)); };
+        const double before = rms (h - 2400, h), early = rms (h - 48000, h - 43200), after = rms (h + 4800, h + 9600);
+        std::printf ("[test9] %-8s pic %+6.1f ms | crete %.3f | corr G/D %.2f | debut %.4f fin %.4f apres %.4f\n",
+                     name.toRawUTF8(), 1000.0 * (peakIdx - h) / sr, peak, corr, early, before, after);
+        ok &= peakIdx <= h + 144 && peakIdx > h - 9600;  // pic dans les 200 ms avant (le corps de la snare culmine ~1-3 ms après l'attaque)
+        ok &= before > early * 2.0;
+        ok &= after < before * 0.2;
+        ok &= peak < 1.5f;
+        ok &= std::abs (corr) < 0.6;                      // stéréo bien décorrélée (width 85 %)
+
+        setParam (p, ParamID::mix, 0.5f);
+        p.prepareToPlay (sr, 512);
+        auto demo = render (p, input, sr, lat);
+        writeWav (outDir.getChildFile ("11_char_" + name + "_mix50.wav"), demo, sr);
+    }
+
+    // --- Test 10 : DUCK atténue la reverb pendant le son, sans toucher la montée
+    {
+        auto measure = [&] (float duck, double& riseRms, double& duringRms)
+        {
+            SwellAudioProcessor p;
+            setParam (p, ParamID::sync, 0.0f);
+            setParam (p, ParamID::length, 0.5f);
+            setParam (p, ParamID::shape, 0.0f);
+            setParam (p, ParamID::duck, duck);
+            setParam (p, ParamID::mix, 1.0f);
+            // son tenu de 1,5 s à 3 s : la montée liée au sustain tombe pendant qu'il joue
+            AudioBuffer<float> held (2, (int) (4.0 * sr)); held.clear();
+            for (int n = (int) (1.5 * sr); n < (int) (3.0 * sr); ++n)
+                for (int ch = 0; ch < 2; ++ch)
+                    held.setSample (ch, n, 0.3f * (float) std::sin (MathConstants<double>::twoPi * 330.0 * n / sr));
+            int lat = 0;
+            auto out = render (p, held, sr, lat);
+            auto rms = [&] (int a, int b) { double q = 0; for (int n = a; n < b; ++n) q += out.getSample (0, n) * out.getSample (0, n); return std::sqrt (q / (b - a)); };
+            riseRms   = rms ((int) (1.45 * sr), (int) (1.5 * sr));
+            duringRms = rms ((int) (2.0 * sr), (int) (2.5 * sr));
+        };
+        double r0, d0, r1, d1;
+        measure (0.0f, r0, d0);
+        measure (1.0f, r1, d1);
+        std::printf ("[test10] duck : montee %.4f -> %.4f | pendant le son %.4f -> %.4f\n", r0, r1, d0, d1);
+        ok &= d1 < d0 * 0.2;          // forte atténuation pendant le son
+        ok &= r1 > r0 * 0.9;          // la montée avant le transient est préservée
+    }
+
     // --- Capture de l'interface
     {
         SwellAudioProcessor p;
@@ -258,6 +356,21 @@ int main (int argc, char** argv)
         };
         snap ("ui.png");
         auto* view = dynamic_cast<SwellMainView*> (ed->getChildComponent (0));
+        view->setMoreOpen (true);
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        snap ("ui_more.png");
+        view->setMoreOpen (false);
+        {
+            SwellAudioProcessor pe;
+            pe.setPlayConfigDetails (2, 2, sr, 512);
+            pe.prepareToPlay (sr, 512);
+            std::unique_ptr<AudioProcessorEditor> ee (pe.createEditor());
+            ee->setBounds (0, 0, ee->getWidth(), ee->getHeight());
+            MessageManager::getInstance()->runDispatchLoopUntil (300);
+            auto img = ee->createComponentSnapshot (ee->getLocalBounds(), true, 2.0f);
+            PNGImageFormat png; auto f = outDir.getChildFile ("ui_empty.png"); f.deleteFile();
+            FileOutputStream os (f); png.writeImageToStream (img, os);
+        }
         view->showSettings();
         MessageManager::getInstance()->runDispatchLoopUntil (100);
         snap ("ui_settings.png");

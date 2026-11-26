@@ -17,13 +17,18 @@ namespace
     {
         static const std::vector<FactoryPreset> p {
             { "Init",             { } },
-            { "Vocal Swell",      { { "sync", 1 }, { "division", 3 }, { "shape", 0.45f }, { "tone", 0.7f }, { "lowcut", 250 }, { "width", 0.9f }, { "mix", 0.45f } } },
-            { "Snare Suck",       { { "sync", 1 }, { "division", 2 }, { "shape", 0.8f }, { "tone", 0.55f }, { "lowcut", 200 }, { "width", 0.8f }, { "mix", 0.5f } } },
-            { "Long Ghost",       { { "sync", 1 }, { "division", 5 }, { "shape", 0.3f }, { "tone", 0.35f }, { "lowcut", 300 }, { "width", 1.0f }, { "mix", 0.6f } } },
-            { "Afro Perc Wou",    { { "sync", 1 }, { "division", 3 }, { "shape", 0.6f }, { "tone", 0.65f }, { "lowcut", 180 }, { "gate", 4 }, { "gatedepth", 0.85f }, { "gatesmooth", 0.7f }, { "mix", 0.5f } } },
-            { "Stutter 1/16",     { { "sync", 1 }, { "division", 4 }, { "shape", 0.55f }, { "tone", 0.75f }, { "gate", 4 }, { "gatedepth", 1.0f }, { "gatesmooth", 0.0f }, { "mix", 0.5f } } },
-            { "Triplet Wave",     { { "sync", 1 }, { "division", 4 }, { "shape", 0.5f }, { "tone", 0.6f }, { "gate", 3 }, { "gatedepth", 0.9f }, { "gatesmooth", 1.0f }, { "mix", 0.5f } } },
-            { "Gap Rise",         { { "sync", 1 }, { "division", 3 }, { "shape", 0.7f }, { "tone", 0.6f }, { "gap", 120 }, { "mix", 0.5f } } },
+            { "Vocal Swell",      { { "character", 3 }, { "sync", 1 }, { "division", 3 }, { "shape", 0.45f }, { "tone", 0.7f }, { "lowcut", 250 }, { "width", 0.9f }, { "duck", 0.35f }, { "mix", 0.45f } } },
+            { "Snare Suck",       { { "character", 1 }, { "sync", 1 }, { "division", 2 }, { "shape", 0.8f }, { "tone", 0.55f }, { "lowcut", 200 }, { "width", 0.8f }, { "mix", 0.5f } } },
+            { "Long Ghost",       { { "character", 4 }, { "sync", 1 }, { "division", 5 }, { "shape", 0.3f }, { "tone", 0.35f }, { "lowcut", 300 }, { "width", 1.0f }, { "mix", 0.6f } } },
+            { "Afro Perc Wou",    { { "character", 2 }, { "sync", 1 }, { "division", 3 }, { "shape", 0.6f }, { "tone", 0.65f }, { "lowcut", 180 }, { "gate", 4 }, { "gatedepth", 0.85f }, { "gatesmooth", 0.7f }, { "mix", 0.5f } } },
+            { "Stutter 1/16",     { { "character", 3 }, { "sync", 1 }, { "division", 4 }, { "shape", 0.55f }, { "tone", 0.75f }, { "gate", 4 }, { "gatedepth", 1.0f }, { "gatesmooth", 0.0f }, { "mix", 0.5f } } },
+            { "Triplet Wave",     { { "character", 2 }, { "sync", 1 }, { "division", 4 }, { "shape", 0.5f }, { "tone", 0.6f }, { "gate", 3 }, { "gatedepth", 0.9f }, { "gatesmooth", 1.0f }, { "mix", 0.5f } } },
+            { "Gap Rise",         { { "character", 2 }, { "sync", 1 }, { "division", 3 }, { "shape", 0.7f }, { "tone", 0.6f }, { "gap", 120 }, { "mix", 0.5f } } },
+            { "Plate Lift",       { { "character", 3 }, { "sync", 1 }, { "division", 2 }, { "shape", 0.65f }, { "tone", 0.8f }, { "lowcut", 350 }, { "width", 1.0f }, { "duck", 0.5f }, { "mix", 0.45f } } },
+            { "Room Flam",        { { "character", 1 }, { "sync", 1 }, { "division", 1 }, { "shape", 0.85f }, { "tone", 0.6f }, { "lowcut", 150 }, { "width", 0.7f }, { "mix", 0.5f } } },
+            { "Cloud Breath",     { { "character", 4 }, { "sync", 1 }, { "division", 4 }, { "shape", 0.4f }, { "tone", 0.45f }, { "lowcut", 250 }, { "width", 1.0f }, { "duck", 0.6f }, { "mix", 0.55f } } },
+            { "Ducked Vocal Bus", { { "character", 2 }, { "sync", 1 }, { "division", 3 }, { "shape", 0.5f }, { "tone", 0.65f }, { "lowcut", 300 }, { "width", 0.95f }, { "duck", 0.8f }, { "mix", 1.0f } } },
+            { "Classic v2",       { { "character", 0 }, { "sync", 1 }, { "division", 3 }, { "shape", 0.55f }, { "tone", 0.6f } } },
         };
         return p;
     }
@@ -48,6 +53,8 @@ SwellAudioProcessor::SwellAudioProcessor()
     pGate       = apvts.getRawParameterValue (ParamID::gate);
     pGateDepth  = apvts.getRawParameterValue (ParamID::gateDepth);
     pGateSmooth = apvts.getRawParameterValue (ParamID::gateSmooth);
+    pCharacter  = apvts.getRawParameterValue (ParamID::character);
+    pDuck       = apvts.getRawParameterValue (ParamID::duck);
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (ParamID::bypass));
 
     startTimerHz (20);
@@ -123,6 +130,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout SwellAudioProcessor::createL
         AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100)) + " %"; })));
 
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::character, 2 }, "Character",
+                                                         IRBuilder::characterNames(), (int) IRBuilder::hall));
+
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::duck, 2 }, "Duck",
+        NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f,
+        AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100)) + " %"; })));
+
     return { p.begin(), p.end() };
 }
 
@@ -157,6 +172,7 @@ IRSettings SwellAudioProcessor::computeSettings (double sampleRateToUse) const
     s.tone          = pTone->load();
     s.lowCutHz      = pLowCut->load();
     s.width         = pWidth->load();
+    s.character     = juce::jlimit (0, (int) IRBuilder::numCharacters - 1, (int) pCharacter->load());
     return s;
 }
 
@@ -164,6 +180,7 @@ void SwellAudioProcessor::applySettings (const IRSettings& s)
 {
     auto ir  = IRBuilder::build (s, currentSampleRate);
     auto env = IRBuilder::envelope (ir, 240);
+    auto pk  = IRBuilder::peaks (ir, 900);
 
     convolution.loadImpulseResponse (std::move (ir), currentSampleRate,
                                      juce::dsp::Convolution::Stereo::yes,
@@ -182,6 +199,7 @@ void SwellAudioProcessor::applySettings (const IRSettings& s)
     {
         const juce::SpinLock::ScopedLockType lock (displayLock);
         displayEnv = std::move (env);
+        displayPeaks = std::move (pk);
     }
     lengthSeconds.store ((float) (s.lengthSamples / currentSampleRate));
     latencyMs.store ((float) (1000.0 * latency / currentSampleRate));
@@ -217,6 +235,9 @@ void SwellAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     mixSmooth.reset (sampleRate, 0.05);
     gainSmooth.reset (sampleRate, 0.05);
     bypassSmooth.reset (sampleRate, 0.03);
+    duckEnv = 0.0f;
+    duckAtt = (float) std::exp (-1.0 / (0.004 * sampleRate));   // attaque 4 ms
+    duckRel = (float) std::exp (-1.0 / (0.180 * sampleRate));   // relâchement 180 ms
     bypassSmooth.setCurrentAndTargetValue (bypassParam->get() ? 1.0f : 0.0f);
     mixSmooth.setCurrentAndTargetValue (pMix->load());
     gainSmooth.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (pOutput->load()));
@@ -393,6 +414,10 @@ void SwellAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
 
     bypassSmooth.setTargetValue (bypassParam->get() ? 1.0f : 0.0f);
 
+    // DUCK : la reverb s'efface quand le son (dry recalé) joue, et remonte dans les silences.
+    // La montée avant un transient reste intacte (le dry y est encore silencieux).
+    const float duck = juce::jlimit (0.0f, 1.0f, pDuck->load());
+
     for (int n = 0; n < numSamples; ++n)
     {
         const float mix  = mixSmooth.getNextValue();
@@ -401,15 +426,29 @@ void SwellAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
         // 0 % = dry seul, 50 % = dry + wet à fond, 100 % = wet seul
         // Bypass : dry seul (toujours retardé pour garder la latence constante)
         const float dryG = juce::jmin (1.0f, 2.0f * (1.0f - mix)) * gain * (1.0f - byp) + byp;
-        const float wetG = juce::jmin (1.0f, 2.0f * mix) * gain * (1.0f - byp);
+        float       wetG = juce::jmin (1.0f, 2.0f * mix) * gain * (1.0f - byp);
 
         dryDelay.pushSample (0, outL[n]);
         const float dL = dryDelay.popSample (0);
-
+        float dR = dL;
         if (outR != nullptr)
         {
             dryDelay.pushSample (1, outR[n]);
-            const float dR = dryDelay.popSample (1);
+            dR = dryDelay.popSample (1);
+        }
+
+        const float lvl = juce::jmax (std::abs (dL), std::abs (dR));
+        duckEnv = lvl > duckEnv ? lvl + duckAtt * (duckEnv - lvl) : lvl + duckRel * (duckEnv - lvl);
+        if (duck > 0.0f)
+        {
+            // -50 dBFS : aucun effet ... -20 dBFS et plus : atténuation maximale (-26 dB à 100 %)
+            const float db  = juce::Decibels::gainToDecibels (duckEnv, -100.0f);
+            const float amt = juce::jlimit (0.0f, 1.0f, (db + 50.0f) / 30.0f);
+            wetG *= 1.0f - duck * 0.95f * amt * amt * (3.0f - 2.0f * amt);
+        }
+
+        if (outR != nullptr)
+        {
             outL[n] = dL * dryG + wL[n] * wetG;
             outR[n] = dR * dryG + wR[n] * wetG;
         }
@@ -655,6 +694,7 @@ void SwellAudioProcessor::renderFromBuffer (const juce::AudioBuffer<float>& sour
         {
             renderInfo.file = file;
             renderInfo.envelope = IRBuilder::envelope (res.clip, 160);
+            renderInfo.peaks    = IRBuilder::peaks (res.clip, 900);
             renderInfo.status = fr ("Transient at ") + juce::String (res.transientSample / sr, 2)
                               + fr (" s  |  clip ") + juce::String (res.clip.getNumSamples() / sr, 2)
                               + fr (" s: drop it right before the sound");
@@ -673,7 +713,7 @@ juce::String SwellAudioProcessor::renderKey (double sr) const
     const auto g = currentGateSettings();
     juce::String k;
     k << s.lengthSamples << "|" << s.gapSamples << "|" << s.shape << "|" << s.tone << "|"
-      << s.lowCutHz << "|" << s.width << "|" << g.rateBeats << "|" << g.depth << "|"
+      << s.lowCutHz << "|" << s.width << "|" << s.character << "|" << g.rateBeats << "|" << g.depth << "|"
       << g.smooth << "|" << juce::roundToInt (g.bpm * 10) << "|" << pOutput->load();
     return k;
 }
@@ -751,7 +791,14 @@ bool SwellAudioProcessor::loadUserPreset (const juce::String& name)
     auto xml = juce::XmlDocument::parse (f);
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
         return false;
+    bool hasCharacter = false;   // preset enregistré avant la v2.2 -> son d'origine (Classic)
+    for (auto* e : xml->getChildIterator())
+        if (e->getStringAttribute ("id") == ParamID::character)
+            hasCharacter = true;
     apvts.replaceState (juce::ValueTree::fromXml (*xml));
+    if (! hasCharacter)
+        if (auto* c = apvts.getParameter (ParamID::character))
+            c->setValueNotifyingHost (c->convertTo0to1 ((float) IRBuilder::classic));
     apvts.state.setProperty ("presetName", name, nullptr);
     return true;
 }
@@ -774,6 +821,12 @@ juce::String SwellAudioProcessor::getCurrentPresetName() const
     return apvts.state.getProperty ("presetName", "Init").toString();
 }
 
+std::vector<float> SwellAudioProcessor::getDisplayPeaks() const
+{
+    const juce::SpinLock::ScopedLockType lock (displayLock);
+    return displayPeaks;
+}
+
 std::vector<float> SwellAudioProcessor::getDisplayEnvelope() const
 {
     const juce::SpinLock::ScopedLockType lock (displayLock);
@@ -790,7 +843,19 @@ void SwellAudioProcessor::setStateInformation (const void* data, int sizeInBytes
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (apvts.state.getType()))
+        {
+            // Projet enregistré avant la v2.2 (pas de réglage CHARACTER) : on garde le son d'origine
+            bool hasCharacter = false;
+            for (auto* e : xml->getChildIterator())
+                if (e->getStringAttribute ("id") == ParamID::character)
+                    hasCharacter = true;
+
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
+
+            if (! hasCharacter)
+                if (auto* c = apvts.getParameter (ParamID::character))
+                    c->setValueNotifyingHost (c->convertTo0to1 ((float) IRBuilder::classic));
+        }
 }
 
 juce::AudioProcessorEditor* SwellAudioProcessor::createEditor()

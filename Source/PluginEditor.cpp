@@ -40,6 +40,7 @@ PropertiesFile& SwellSettings::file()
     return pf;
 }
 
+
 // ============================================================ LookAndFeel
 SwellLookAndFeel::SwellLookAndFeel() { refreshColours(); }
 
@@ -50,40 +51,37 @@ void SwellLookAndFeel::refreshColours()
     setColour (Slider::textBoxBackgroundColourId, Colours::transparentBlack);
     setColour (Slider::textBoxHighlightColourId,  SwellColours::accent().withAlpha (0.4f));
     setColour (Label::textColourId,               SwellColours::dim);
-    setColour (ComboBox::backgroundColourId,      SwellColours::panel);
-    setColour (ComboBox::textColourId,            SwellColours::text);
-    setColour (ComboBox::outlineColourId,         SwellColours::track);
-    setColour (ComboBox::arrowColourId,           SwellColours::accent());
     setColour (PopupMenu::backgroundColourId,     SwellColours::panel);
     setColour (PopupMenu::textColourId,           SwellColours::text);
-    setColour (PopupMenu::headerTextColourId,     SwellColours::accent());
-    setColour (PopupMenu::highlightedBackgroundColourId, SwellColours::accent());
-    setColour (PopupMenu::highlightedTextColourId, SwellColours::bg);
+    setColour (PopupMenu::headerTextColourId,     SwellColours::dim);
+    setColour (PopupMenu::highlightedBackgroundColourId, SwellColours::track);
+    setColour (PopupMenu::highlightedTextColourId, SwellColours::text);
     setColour (TextButton::buttonColourId,        SwellColours::panel);
     setColour (TextButton::textColourOffId,       SwellColours::text);
-    setColour (TextButton::textColourOnId,        SwellColours::bg);
+    setColour (TextButton::textColourOnId,        SwellColours::text);
     setColour (AlertWindow::backgroundColourId,   SwellColours::panel);
     setColour (AlertWindow::textColourId,         SwellColours::text);
     setColour (AlertWindow::outlineColourId,      SwellColours::track);
     setColour (TextEditor::backgroundColourId,    SwellColours::bg);
     setColour (TextEditor::textColourId,          SwellColours::text);
     setColour (TextEditor::outlineColourId,       SwellColours::track);
-    setColour (TextEditor::focusedOutlineColourId, SwellColours::accent());
+    setColour (TextEditor::focusedOutlineColourId, SwellColours::dim);
     setColour (TextEditor::highlightColourId,     SwellColours::accent().withAlpha (0.35f));
     setColour (ScrollBar::thumbColourId,          SwellColours::track.brighter (0.2f));
-    setColour (TooltipWindow::backgroundColourId, SwellColours::panel.brighter (0.06f));
+    setColour (TooltipWindow::backgroundColourId, SwellColours::panel.brighter (0.05f));
     setColour (TooltipWindow::textColourId,       SwellColours::text);
-    setColour (TooltipWindow::outlineColourId,    SwellColours::accent());
+    setColour (TooltipWindow::outlineColourId,    SwellColours::track);
 }
 
+// Bouton rotatif : un arc fin, un point. Rien d'autre.
 void SwellLookAndFeel::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos,
                                          float startAngle, float endAngle, Slider& s)
 {
-    const auto bounds = Rectangle<float> ((float) x, (float) y, (float) w, (float) h).reduced (5.0f);
+    const auto bounds = Rectangle<float> ((float) x, (float) y, (float) w, (float) h).reduced (4.0f);
     const float radius = jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
     const auto  centre = bounds.getCentre();
-    const float lineW  = jmax (3.0f, radius * 0.13f);
-    const float arcR   = radius - lineW * 0.5f;
+    const float lineW  = 2.5f;
+    const float arcR   = radius - lineW;
     const float angle  = startAngle + pos * (endAngle - startAngle);
     const float alpha  = s.isEnabled() ? 1.0f : 0.3f;
     const bool  hover  = s.isMouseOverOrDragging() && s.isEnabled();
@@ -93,32 +91,30 @@ void SwellLookAndFeel::drawRotarySlider (Graphics& g, int x, int y, int w, int h
     g.setColour (SwellColours::track.withAlpha (alpha));
     g.strokePath (bgArc, PathStrokeType (lineW, PathStrokeType::curved, PathStrokeType::rounded));
 
-    if (pos > 0.0f)
+    if (pos > 0.001f)
     {
         Path valArc;
         valArc.addCentredArc (centre.x, centre.y, arcR, arcR, 0.0f, startAngle, angle, true);
-        g.setGradientFill (ColourGradient (SwellColours::accent2().withAlpha (alpha), bounds.getBottomLeft(),
-                                           SwellColours::accent().withAlpha (alpha), bounds.getTopRight(), false));
+        g.setColour (SwellColours::accent().withAlpha (alpha));
         g.strokePath (valArc, PathStrokeType (lineW, PathStrokeType::curved, PathStrokeType::rounded));
     }
 
-    const float knobR = arcR - lineW * 1.4f;
-    g.setColour (SwellColours::panel.brighter (hover ? 0.14f : 0.08f).withAlpha (alpha));
-    g.fillEllipse (centre.x - knobR, centre.y - knobR, knobR * 2.0f, knobR * 2.0f);
+    const float bodyR = arcR - 7.0f;
+    g.setColour ((hover ? SwellColours::track.brighter (0.08f) : SwellColours::track).withAlpha (alpha));
+    g.fillEllipse (centre.x - bodyR, centre.y - bodyR, bodyR * 2.0f, bodyR * 2.0f);
 
-    const Point<float> tip  (centre.x + (knobR - 4.0f) * std::sin (angle), centre.y - (knobR - 4.0f) * std::cos (angle));
-    const Point<float> base (centre.x + knobR * 0.35f * std::sin (angle),  centre.y - knobR * 0.35f * std::cos (angle));
+    const float dotDist = bodyR - 6.0f;
+    const Point<float> dot (centre.x + dotDist * std::sin (angle), centre.y - dotDist * std::cos (angle));
     g.setColour (SwellColours::text.withAlpha (alpha));
-    g.drawLine ({ base, tip }, 2.5f);
+    g.fillEllipse (dot.x - 2.2f, dot.y - 2.2f, 4.4f, 4.4f);
 }
 
 void SwellLookAndFeel::drawToggleButton (Graphics& g, ToggleButton& b, bool highlighted, bool)
 {
-    auto r = b.getLocalBounds().toFloat().reduced (1.0f);
+    auto r = b.getLocalBounds().toFloat();
     const bool on = b.getToggleState();
-    const bool danger = b.getProperties()["danger"];
 
-    // Petite case à cocher discrète (ex. + ORIGINAL SOUND)
+    // Case à cocher (réglages)
     if (b.getProperties()["check"])
     {
         auto box = r.removeFromLeft (r.getHeight()).withSizeKeepingCentre (14.0f, 14.0f);
@@ -132,56 +128,67 @@ void SwellLookAndFeel::drawToggleButton (Graphics& g, ToggleButton& b, bool high
             tick.lineTo (box.getRight() - 3.0f, box.getY() + 3.5f);
             g.strokePath (tick, PathStrokeType (1.8f, PathStrokeType::curved, PathStrokeType::rounded));
         }
-        g.setColour (on || highlighted ? SwellColours::text : SwellColours::label);
-        g.setFont (FontOptions (10.5f, Font::bold));
-        g.drawText (b.getButtonText(), r.withTrimmedLeft (2.0f), Justification::centredLeft);
+        g.setColour (SwellColours::text);
+        g.setFont (FontOptions (13.0f));
+        g.drawText (b.getButtonText(), r.withTrimmedLeft (4.0f), Justification::centredLeft);
         return;
     }
 
-    // Allumé : simple contour + texte en couleur d'accent (l'orange plein est réservé à DRAG TO PLAYLIST) ;
-    // BYPASS reste plein rouge
-    const auto onColour = danger ? SwellColours::rec : SwellColours::accent();
-    g.setColour (on && danger ? onColour : SwellColours::panel);
-    g.fillRoundedRectangle (r, 6.0f);
-    g.setColour (on ? onColour : (highlighted ? SwellColours::dim : SwellColours::track));
-    g.drawRoundedRectangle (r, 6.0f, 1.2f);
-    g.setColour (on ? (danger ? SwellColours::bg : onColour) : SwellColours::text);
-    g.setFont (FontOptions (11.5f, Font::bold));
-    g.drawText (b.getButtonText(), r, Justification::centred);
+    // Interrupteur texte (Sync, More) : un petit point + le mot
+    const float d = 6.0f;
+    auto dotArea = r.removeFromLeft (d + 8.0f);
+    const auto dot = Rectangle<float> (d, d).withCentre ({ dotArea.getX() + d * 0.5f + 1.0f, r.getCentreY() });
+    if (on)
+    {
+        g.setColour (SwellColours::accent());
+        g.fillEllipse (dot);
+    }
+    else
+    {
+        g.setColour (SwellColours::dim);
+        g.drawEllipse (dot.reduced (0.5f), 1.2f);
+    }
+    g.setColour (on || highlighted ? SwellColours::text : SwellColours::dim);
+    g.setFont (FontOptions (13.0f));
+    g.drawText (b.getButtonText(), r, Justification::centredLeft);
 }
 
 void SwellLookAndFeel::drawButtonBackground (Graphics& g, Button& b, const Colour& colour, bool highlighted, bool down)
 {
-    auto r = b.getLocalBounds().toFloat().reduced (1.0f);
+    if (b.getProperties()["flat"])
+    {
+        if (highlighted || down)
+        {
+            g.setColour (SwellColours::track.withAlpha (down ? 0.9f : 0.6f));
+            g.fillRoundedRectangle (b.getLocalBounds().toFloat(), 5.0f);
+        }
+        return;
+    }
     auto c = colour;
-    if (down)             c = c.brighter (0.15f);
-    else if (highlighted) c = c.brighter (0.07f);
+    if (down)             c = c.brighter (0.12f);
+    else if (highlighted) c = c.brighter (0.06f);
     g.setColour (c.withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.4f));
-    g.fillRoundedRectangle (r, 6.0f);
-    g.setColour ((colour == SwellColours::panel ? (highlighted ? SwellColours::dim : SwellColours::track) : colour)
+    g.fillRoundedRectangle (b.getLocalBounds().toFloat(), 6.0f);
+}
+
+void SwellLookAndFeel::drawButtonText (Graphics& g, TextButton& b, bool highlighted, bool)
+{
+    const bool flat = b.getProperties()["flat"];
+    g.setFont (getTextButtonFont (b, b.getHeight()));
+    g.setColour ((flat && ! highlighted ? SwellColours::label : SwellColours::text)
                      .withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.4f));
-    g.drawRoundedRectangle (r, 6.0f, 1.2f);
+    g.drawText (b.getButtonText(), b.getLocalBounds().reduced (6, 0), Justification::centred, true);
 }
 
-Font SwellLookAndFeel::getTextButtonFont (TextButton&, int)
+Font SwellLookAndFeel::getTextButtonFont (TextButton& b, int)
 {
-    return FontOptions (12.5f, Font::bold);
+    const float size = b.getProperties().contains ("fontSize") ? (float) b.getProperties()["fontSize"] : 13.0f;
+    return FontOptions (size);
 }
 
-void SwellLookAndFeel::drawComboBox (Graphics& g, int w, int h, bool, int, int, int, int, ComboBox& box)
+Font SwellLookAndFeel::getPopupMenuFont()
 {
-    auto r = Rectangle<float> (0, 0, (float) w, (float) h).reduced (1.0f);
-    const float alpha = box.isEnabled() ? 1.0f : 0.35f;
-    g.setColour (SwellColours::panel.withAlpha (alpha));
-    g.fillRoundedRectangle (r, 6.0f);
-    g.setColour ((box.isMouseOver (true) ? SwellColours::dim : SwellColours::track).withAlpha (alpha));
-    g.drawRoundedRectangle (r, 6.0f, 1.2f);
-
-    Path arrow;
-    const float ax = (float) w - 14.0f, ay = (float) h * 0.5f;
-    arrow.addTriangle (ax - 4.0f, ay - 2.0f, ax + 4.0f, ay - 2.0f, ax, ay + 3.0f);
-    g.setColour (SwellColours::accent().withAlpha (alpha));
-    g.fillPath (arrow);
+    return FontOptions (14.0f);
 }
 
 Rectangle<int> SwellLookAndFeel::getTooltipBounds (const String& tipText, Point<int> screenPos, Rectangle<int> parentArea)
@@ -189,7 +196,7 @@ Rectangle<int> SwellLookAndFeel::getTooltipBounds (const String& tipText, Point<
     AttributedString s;
     s.append (tipText, FontOptions (13.0f), SwellColours::text);
     TextLayout tl;
-    tl.createLayoutWithBalancedLineLengths (s, 260.0f);
+    tl.createLayoutWithBalancedLineLengths (s, 240.0f);
     const int w = (int) tl.getWidth() + 20, h = (int) tl.getHeight() + 14;
     return Rectangle<int> (screenPos.x > parentArea.getCentreX() ? screenPos.x - (w + 12) : screenPos.x + 24,
                            screenPos.y > parentArea.getCentreY() ? screenPos.y - (h + 6)  : screenPos.y + 6,
@@ -201,381 +208,356 @@ void SwellLookAndFeel::drawTooltip (Graphics& g, const String& text, int w, int 
     auto r = Rectangle<float> (0, 0, (float) w, (float) h);
     g.setColour (findColour (TooltipWindow::backgroundColourId));
     g.fillRoundedRectangle (r, 6.0f);
-    g.setColour (SwellColours::accent().withAlpha (0.8f));
+    g.setColour (SwellColours::track);
     g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
 
     AttributedString s;
     s.setJustification (Justification::centredLeft);
     s.append (text, FontOptions (13.0f), SwellColours::text);
     TextLayout tl;
-    tl.createLayoutWithBalancedLineLengths (s, 260.0f);
+    tl.createLayoutWithBalancedLineLengths (s, 240.0f);
     tl.draw (g, r.reduced (10.0f, 7.0f));
 }
 
-// ============================================================ Bouton icône
-void IconButton::paintButton (Graphics& g, bool highlighted, bool down)
+// ============================================================ Onglets de caractère
+static const char* characterTips[] = {
+    "The original Swell v2 sound.",
+    "Small room. Tight rise that flams into the hit.",
+    "Big, dense hall. The all-rounder.",
+    "Bright, silky plate. Great on vocals and snares.",
+    "Huge, blurry wash that breathes in before the hit."
+};
+
+CharacterTabs::CharacterTabs (RangedAudioParameter& param)
+    : order { IRBuilder::room, IRBuilder::hall, IRBuilder::plate, IRBuilder::cloud, IRBuilder::classic },
+      attachment (param, [this] (float v) { selected = roundToInt (v); repaint(); })
 {
-    const auto bg = findColour (TextButton::buttonColourId);
-    getLookAndFeel().drawButtonBackground (g, *this, bg, highlighted, down);
-    if (active)
+    attachment.sendInitialUpdate();
+    setRepaintsOnMouseActivity (true);
+}
+
+std::vector<Rectangle<float>> CharacterTabs::tabRects() const
+{
+    std::vector<Rectangle<float>> rects;
+    const Font f (FontOptions (14.0f));
+    const auto names = IRBuilder::characterNames();
+    float x = 0.0f;
+    for (int c : order)
     {
-        g.setColour (SwellColours::accent());
-        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 6.0f, 1.4f);
+        const float w = GlyphArrangement::getStringWidth (f, names[c]);
+        rects.push_back ({ x, 0.0f, w, (float) getHeight() });
+        x += w + 22.0f;
     }
+    return rects;
+}
 
-    // Fond plein (capture en cours) : icône et texte en sombre ; actif (lecture) : icône en couleur d'accent
-    const bool filled = bg != SwellColours::panel;
-    const float alpha = isEnabled() ? 1.0f : 0.4f;
-    const auto ink = (filled ? SwellColours::bg : (active ? SwellColours::accent() : SwellColours::text)).withMultipliedAlpha (alpha);
+int CharacterTabs::tabAt (int x) const
+{
+    const auto rects = tabRects();
+    for (size_t i = 0; i < rects.size(); ++i)
+        if (rects[i].expanded (11.0f, 0.0f).contains ((float) x, 1.0f))
+            return order[i];
+    return -1;
+}
 
-    auto r = getLocalBounds().toFloat().reduced (4.0f, 6.0f);
-    auto labelArea = compact ? Rectangle<float>() : r.removeFromBottom (13.0f);
-    const float iconSize = compact ? 18.0f : 22.0f;
-    const auto box = r.withSizeKeepingCentre (iconSize, iconSize);
-    const auto toBox = AffineTransform::scale (iconSize / 24.0f).translated (box.getX(), box.getY());
-    const PathStrokeType stroke (2.0f, PathStrokeType::curved, PathStrokeType::rounded);
+String CharacterTabs::getTooltip()
+{
+    const int c = tabAt (getMouseXYRelative().x);
+    return isPositiveAndBelow (c, (int) std::size (characterTips)) ? String (characterTips[c]) : String();
+}
 
-    switch (icon)
+void CharacterTabs::mouseDown (const MouseEvent& e)
+{
+    const int c = tabAt (e.x);
+    if (c >= 0 && c != selected)
+        attachment.setValueAsCompleteGesture ((float) c);
+}
+
+void CharacterTabs::paint (Graphics& g)
+{
+    const auto rects = tabRects();
+    const auto names = IRBuilder::characterNames();
+    const int hovered = isMouseOver() ? tabAt (getMouseXYRelative().x) : -1;
+    g.setFont (FontOptions (14.0f));
+    for (size_t i = 0; i < rects.size(); ++i)
     {
-        case Icon::record:
-            g.setColour (ink);
-            g.drawEllipse (box.reduced (2.0f), 2.0f);
-            g.setColour ((filled ? SwellColours::bg : SwellColours::rec).withMultipliedAlpha (alpha));
-            g.fillEllipse (box.reduced (iconSize * 0.32f));
-            break;
-        case Icon::load:
+        const int c = order[i];
+        const bool on = c == selected;
+        g.setColour (on ? SwellColours::text : (c == hovered ? SwellColours::label : SwellColours::dim));
+        g.drawText (names[c], rects[i], Justification::centredLeft);
+        if (on)
         {
-            auto p = Drawable::parseSVGPath ("M12 3v12M7 10l5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4");
-            p.applyTransform (toBox);
-            g.setColour (ink);
-            g.strokePath (p, stroke);
-            break;
+            g.setColour (SwellColours::accent());
+            g.fillRoundedRectangle (rects[i].getX(), rects[i].getBottom() - 2.0f, rects[i].getWidth(), 2.0f, 1.0f);
         }
-        case Icon::play:
-        {
-            g.setColour (ink);
-            if (getButtonText() == "STOP")
-                g.fillRoundedRectangle (box.reduced (iconSize * 0.23f), 2.0f);
-            else
-            {
-                auto p = Drawable::parseSVGPath ("M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z");
-                p.applyTransform (toBox);
-                g.fillPath (p);
-            }
-            break;
-        }
-        case Icon::folder:
-        {
-            auto p = Drawable::parseSVGPath ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z");
-            p.applyTransform (toBox);
-            g.setColour (ink);
-            g.strokePath (p, stroke);
-            break;
-        }
-    }
-
-    if (! compact)
-    {
-        g.setColour (ink);
-        g.setFont (FontOptions (10.0f, Font::bold));
-        g.drawText (getButtonText(), labelArea, Justification::centred);
     }
 }
 
-// ============================================================ Courbe temps réel + vumètre
-void SwellDisplay::refresh()
-{
-    env = proc.getDisplayEnvelope();
-    repaint();
-}
-
-void SwellDisplay::setMeter (float l, float r)
-{
-    meterL = l; meterR = r;
-    repaint (getLocalBounds().removeFromRight (34));
-}
-
-void SwellDisplay::paint (Graphics& g)
-{
-    auto r = getLocalBounds().toFloat();
-    g.setColour (SwellColours::panel);
-    g.fillRoundedRectangle (r, 10.0f);
-
-    // Vumètre de sortie (à droite)
-    auto meterArea = r.removeFromRight (34.0f).reduced (8.0f, 14.0f);
-    meterArea.removeFromBottom (14.0f);
-    {
-        auto drawBar = [&] (Rectangle<float> bar, float level)
-        {
-            g.setColour (SwellColours::track);
-            g.fillRoundedRectangle (bar, 2.0f);
-            const float db = Decibels::gainToDecibels (level, -60.0f);
-            const float norm = jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
-            auto fillBar = bar.withTop (bar.getBottom() - bar.getHeight() * norm);
-            g.setColour (level > 0.98f ? SwellColours::rec : SwellColours::accent());
-            g.fillRoundedRectangle (fillBar, 2.0f);
-        };
-        auto left = meterArea.removeFromLeft (meterArea.getWidth() * 0.5f - 1.0f);
-        meterArea.removeFromLeft (2.0f);
-        drawBar (left, meterL);
-        drawBar (meterArea, meterR);
-        g.setColour (SwellColours::dim);
-        g.setFont (FontOptions (9.0f));
-        g.drawText ("OUT", Rectangle<float> (left.getX() - 6.0f, left.getBottom() + 2.0f, 30.0f, 12.0f), Justification::centred);
-    }
-
-    auto plot = r.reduced (16.0f, 12.0f).withTrimmedRight (-6.0f);
-    plot.removeFromBottom (14.0f);
-
-    g.setColour (SwellColours::track.withAlpha (0.5f));
-    for (int i = 1; i < 4; ++i)
-        g.drawVerticalLine ((int) (plot.getX() + plot.getWidth() * (float) i / 4.0f), plot.getY(), plot.getBottom());
-
-    const float gapRatio = jlimit (0.0f, 0.3f, proc.getLatencyMs() > 0.0f
-        ? 1.0f - proc.getLengthSeconds() * 1000.0f / proc.getLatencyMs() : 0.0f);
-    auto swellArea = plot.withTrimmedRight (plot.getWidth() * (0.10f + gapRatio));
-    const float transientX = plot.getRight() - plot.getWidth() * 0.08f;
-
-    if (env.size() > 1)
-    {
-        SwellRenderer::GateSettings gs;
-        {
-            static const double beats[] = { 0.0, 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
-            const int idx = (int) proc.apvts.getRawParameterValue (ParamID::gate)->load();
-            gs.rateBeats = beats[jlimit (0, 6, idx)];
-            gs.depth  = proc.apvts.getRawParameterValue (ParamID::gateDepth)->load();
-            gs.smooth = proc.apvts.getRawParameterValue (ParamID::gateSmooth)->load();
-            gs.bpm    = proc.getHostBpm();
-        }
-        const double swellBeats = proc.getLengthSeconds() * gs.bpm / 60.0;
-
-        Path fill, line;
-        const auto n = env.size();
-        fill.startNewSubPath (swellArea.getX(), swellArea.getBottom());
-        for (size_t i = 0; i < n; ++i)
-        {
-            const float t = (float) i / (float) (n - 1);
-            const float x = swellArea.getX() + swellArea.getWidth() * t;
-            float v = std::sqrt (jlimit (0.0f, 1.0f, env[i]));
-            if (gs.rateBeats > 0.0)
-                v *= SwellRenderer::gateGain (0.5 - (1.0 - t) * swellBeats / gs.rateBeats, gs.depth, gs.smooth, 0.05);
-            const float y = swellArea.getBottom() - v * swellArea.getHeight();
-            fill.lineTo (x, y);
-            if (i == 0) line.startNewSubPath (x, y); else line.lineTo (x, y);
-        }
-        fill.lineTo (swellArea.getRight(), swellArea.getBottom());
-        fill.closeSubPath();
-
-        g.setGradientFill (ColourGradient (SwellColours::accent().withAlpha (0.55f), swellArea.getRight(), swellArea.getY(),
-                                           SwellColours::accent().withAlpha (0.02f), swellArea.getX(), swellArea.getBottom(), false));
-        g.fillPath (fill);
-        g.setColour (SwellColours::accent2());
-        g.strokePath (line, PathStrokeType (1.6f));
-    }
-
-    g.setColour (SwellColours::text);
-    g.fillRect (transientX - 1.5f, plot.getY(), 3.0f, plot.getHeight());
-    g.setFont (FontOptions (11.0f));
-    g.setColour (SwellColours::dim);
-    g.drawText ("TRANSIENT", Rectangle<float> (transientX - 40.0f, plot.getBottom() + 1.0f, 80.0f, 13.0f), Justification::centred);
-    g.drawText ("RISE", Rectangle<float> (swellArea.getX(), plot.getBottom() + 1.0f, 80.0f, 13.0f), Justification::left);
-}
-
-// ============================================================ Tuile glissable
-void DragTile::setClip (const File& f, std::vector<float> envelope)
+// ============================================================ Zone du clip
+void ClipView::setClip (const File& f, std::vector<float> envelope)
 {
     file = f;
     env = std::move (envelope);
     repaint();
 }
 
-void DragTile::paint (Graphics& g)
+void ClipView::setPlayhead (float pos, float clipFrac)
 {
-    auto r = getLocalBounds().toFloat().reduced (1.0f);
-    const bool ready = file.existsAsFile();
-    const bool hover = isMouseOver() && ready;
+    if (pos != playhead || clipFrac != clipFraction)
+    {
+        playhead = pos;
+        clipFraction = clipFrac;
+        repaint();
+    }
+}
 
-    g.setColour (SwellColours::bg);
-    g.fillRoundedRectangle (r, 8.0f);
+// Vraie forme d'onde, comme dans un DAW : un trait vertical (min -> max) par colonne de pixels.
+static void drawWaveform (Graphics& g, const std::vector<float>& pk, Rectangle<float> area, Colour c)
+{
+    const int cols = (int) pk.size() / 2;
+    if (cols < 2)
+        return;
+    const float mid = area.getCentreY(), half = area.getHeight() * 0.5f;
+    const int px = jmax (1, (int) area.getWidth());
+    g.setColour (c);
+    for (int x = 0; x < px; ++x)
+    {
+        // regroupe les colonnes qui tombent sur ce pixel
+        const int c0 = x * cols / px, c1 = jmax (c0 + 1, (x + 1) * cols / px);
+        float mn = 0.0f, mx = 0.0f;
+        for (int i = c0; i < c1 && i < cols; ++i)
+        {
+            mn = jmin (mn, pk[(size_t) i * 2]);
+            mx = jmax (mx, pk[(size_t) i * 2 + 1]);
+        }
+        const float top = mid - mx * half, bottom = mid - mn * half;
+        g.fillRect (area.getX() + (float) x, top, 1.0f, jmax (1.0f, bottom - top));
+    }
+    // ligne du zéro
+    g.setColour (c.withMultipliedAlpha (0.5f));
+    g.fillRect (area.getX(), mid - 0.5f, area.getWidth(), 1.0f);
+}
 
-    auto inner = r.reduced (10.0f, 8.0f);
-    auto label = inner.removeFromBottom (16.0f);
+void ClipView::paint (Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    g.setColour (SwellColours::panel);
+    g.fillRoundedRectangle (r, 10.0f);
+
+    auto wave = r.reduced (22.0f, 26.0f);
+    const bool ready = hasClip();
 
     if (ready && env.size() > 1)
     {
-        Path p;
-        const auto n = env.size();
-        const float mid = inner.getCentreY(), half = inner.getHeight() * 0.48f;
-        p.startNewSubPath (inner.getX(), mid);
-        for (size_t i = 0; i < n; ++i)
-            p.lineTo (inner.getX() + inner.getWidth() * (float) i / (float) (n - 1),
-                      mid - std::sqrt (jlimit (0.0f, 1.0f, env[i])) * half);
-        for (size_t i = n; i-- > 0;)
-            p.lineTo (inner.getX() + inner.getWidth() * (float) i / (float) (n - 1),
-                      mid + std::sqrt (jlimit (0.0f, 1.0f, env[i])) * half);
-        p.closeSubPath();
-        g.setColour (SwellColours::accent().withAlpha (hover ? 0.95f : 0.75f));
-        g.fillPath (p);
+        drawWaveform (g, env, wave, SwellColours::accent().withAlpha (isMouseOver() ? 1.0f : 0.9f));
 
-        // tête de lecture de la pré-écoute (la partie clip occupe toute la tuile)
-        if (playhead >= 0.0f && clipFraction > 0.0f)
+        if (playhead >= 0.0f && clipFraction > 0.0f && playhead / clipFraction <= 1.0f)
         {
-            const float pos = playhead / clipFraction;
-            if (pos <= 1.0f)
-            {
-                const float x = inner.getX() + inner.getWidth() * pos;
-                g.setColour (SwellColours::text);
-                g.fillRect (x - 1.0f, inner.getY(), 2.0f, inner.getHeight());
-            }
-            else
-            {
-                g.setColour (SwellColours::text.withAlpha (0.8f));
-                g.setFont (FontOptions (11.0f, Font::bold));
-                g.drawText ("ORIGINAL SOUND >", inner.removeFromRight (130.0f).removeFromTop (14.0f), Justification::centredRight);
-            }
+            const float x = wave.getX() + wave.getWidth() * (playhead / clipFraction);
+            g.setColour (SwellColours::text);
+            g.fillRect (x - 0.75f, r.getY() + 14.0f, 1.5f, r.getHeight() - 28.0f);
         }
-
-        // Poignée orange : l'action principale du panneau, c'est de glisser le clip
-        auto pill = label.withWidth (138.0f).expanded (0.0f, 3.0f);
-        g.setColour (SwellColours::accent());
-        g.fillRoundedRectangle (pill, 5.0f);
-        g.setColour (SwellColours::bg);
-        for (int row = 0; row < 3; ++row)
-            for (int col = 0; col < 2; ++col)
-                g.fillEllipse (pill.getX() + 7.0f + (float) col * 4.5f, pill.getCentreY() - 6.0f + (float) row * 4.5f, 2.6f, 2.6f);
-        g.setFont (FontOptions (11.0f, Font::bold));
-        g.drawText ("DRAG TO PLAYLIST", pill.withTrimmedLeft (20.0f), Justification::centredLeft);
-
-        g.setColour (SwellColours::dim);
-        g.setFont (FontOptions (11.0f));
-        g.drawText (file.getFileName(), label.withTrimmedLeft (150.0f), Justification::centredRight);
     }
     else
     {
+        // Pas encore de clip : la forme de la montée, en discret
+        if (rise.size() > 1)
+            drawWaveform (g, rise, wave, SwellColours::track.brighter (0.15f));
+        g.setColour (SwellColours::text);
+        g.setFont (FontOptions (15.0f));
+        g.drawText ("Drop a sample here", r.withTrimmedBottom (r.getHeight() * 0.5f - 2.0f).withTrimmedTop (r.getHeight() * 0.5f - 22.0f),
+                    Justification::centred);
         g.setColour (SwellColours::dim);
         g.setFont (FontOptions (13.0f));
-        g.drawFittedText ("Drop a sample here, or CAPTURE the track,\nthen drag the rendered clip into the playlist",
-                          inner.withTrimmedBottom (-16.0f).toNearestInt(), Justification::centred, 2);
+        g.drawText ("or click to load, or Capture your track", r.withTrimmedTop (r.getHeight() * 0.5f + 2.0f).withHeight (20.0f),
+                    Justification::centred);
     }
 
-    g.setColour (highlight || hover ? SwellColours::accent()
-                                    : (ready ? SwellColours::accent().withAlpha (0.45f) : SwellColours::track));
-    g.drawRoundedRectangle (r, 8.0f, highlight || hover ? 2.2f : 1.3f);
+    // Repère du transient : la fin du clip tombe ici
+    {
+        const float x = wave.getRight();   // collé à la fin du clip : pas de faux espace
+        g.setColour (SwellColours::label.withAlpha (ready ? 0.9f : 0.4f));
+        g.fillRect (x - 0.75f, r.getY() + 14.0f, 1.5f, r.getHeight() - 28.0f);
+    }
+
+    if (status.isNotEmpty())
+    {
+        g.setColour (SwellColours::dim);
+        g.setFont (FontOptions (12.0f));
+        g.drawText (status, r.reduced (14.0f, 8.0f).removeFromBottom (16.0f), Justification::centredLeft);
+    }
+
+    if (highlight)
+    {
+        g.setColour (SwellColours::accent());
+        g.drawRoundedRectangle (r.reduced (1.0f), 10.0f, 1.5f);
+    }
 }
 
-void DragTile::mouseDown (const MouseEvent&) { dragging = false; }
-
-void DragTile::mouseDrag (const MouseEvent& e)
+void ClipView::startDrag()
 {
-    if (dragging || ! file.existsAsFile() || e.getDistanceFromDragStart() < 6)
+    if (! hasClip())
+        return;
+    DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this);
+}
+
+void ClipView::mouseDown (const MouseEvent&) { dragging = false; }
+
+void ClipView::mouseDrag (const MouseEvent& e)
+{
+    if (dragging || ! hasClip() || e.getDistanceFromDragStart() < 6)
         return;
     dragging = true;
-    DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this);
+    startDrag();
+}
+
+void ClipView::mouseUp (const MouseEvent& e)
+{
+    if (! dragging && ! hasClip() && e.getDistanceFromDragStart() < 4 && onClickEmpty)
+        onClickEmpty();
+}
+
+// ============================================================ Boutons d'action
+void ActionButton::paintButton (Graphics& g, bool highlighted, bool down)
+{
+    auto r = getLocalBounds().toFloat();
+    const float alpha = isEnabled() ? 1.0f : 0.35f;
+
+    Colour bg = SwellColours::panel, ink = SwellColours::text;
+    if (recording)    { bg = SwellColours::rec;      ink = SwellColours::text; }
+    else if (primary) { bg = SwellColours::accent(); ink = SwellColours::bg; }
+    if (isEnabled())
+    {
+        if (down)             bg = bg.brighter (0.12f);
+        else if (highlighted) bg = bg.brighter (0.06f);
+    }
+    g.setColour (bg.withMultipliedAlpha (alpha));
+    g.fillRoundedRectangle (r, 6.0f);
+
+    const Font f (FontOptions (13.0f, Font::bold));
+    const float textW = GlyphArrangement::getStringWidth (f, getButtonText());
+    const float iconW = 12.0f, gapW = 8.0f;
+    const float startX = r.getCentreX() - (iconW + gapW + textW) * 0.5f;
+    const auto icon = Rectangle<float> (startX, r.getCentreY() - iconW * 0.5f, iconW, iconW);
+
+    switch (this->icon)
+    {
+        case Icon::record:
+            g.setColour ((recording ? SwellColours::text : SwellColours::rec).withMultipliedAlpha (alpha));
+            g.fillEllipse (icon.reduced (1.5f));
+            break;
+        case Icon::play:
+            g.setColour (ink.withMultipliedAlpha (alpha));
+            if (getButtonText() == "Stop")
+                g.fillRoundedRectangle (icon.reduced (2.0f), 1.5f);
+            else
+            {
+                Path p;
+                p.addTriangle (icon.getX() + 2.0f, icon.getY() + 1.0f, icon.getX() + 2.0f, icon.getBottom() - 1.0f,
+                               icon.getRight() - 1.0f, icon.getCentreY());
+                g.fillPath (p);
+            }
+            break;
+        case Icon::drag:
+            g.setColour (ink.withMultipliedAlpha (alpha));
+            for (int row = 0; row < 3; ++row)
+                for (int col = 0; col < 2; ++col)
+                    g.fillEllipse (icon.getX() + 3.0f + (float) col * 4.5f, icon.getY() + 1.0f + (float) row * 4.5f, 2.4f, 2.4f);
+            break;
+    }
+
+    g.setColour (ink.withMultipliedAlpha (alpha));
+    g.setFont (f);
+    g.drawText (getButtonText(), Rectangle<float> (icon.getRight() + gapW, r.getY(), textW + 4.0f, r.getHeight()),
+                Justification::centredLeft);
+}
+
+void ActionButton::mouseDown (const MouseEvent& e)
+{
+    dragStarted = false;
+    TextButton::mouseDown (e);
+}
+
+void ActionButton::mouseDrag (const MouseEvent& e)
+{
+    TextButton::mouseDrag (e);
+    if (onDragOut && ! dragStarted && isEnabled() && e.getDistanceFromDragStart() > 6)
+    {
+        dragStarted = true;
+        onDragOut();
+    }
 }
 
 // ============================================================ Overlays
 OverlayPanel::OverlayPanel (const String& t) : title (t)
 {
+    closeButton.getProperties().set ("flat", true);
     closeButton.onClick = [this] { if (onClose) onClose(); };
-    closeButton.setTooltip ("Close");
     addAndMakeVisible (closeButton);
     setWantsKeyboardFocus (true);
 }
 
 void OverlayPanel::mouseDown (const MouseEvent& e)
 {
-    // clic en dehors de la carte = fermer
     if (! card.contains (e.getPosition()) && onClose)
         onClose();
 }
 
 void OverlayPanel::paint (Graphics& g)
 {
-    g.fillAll (Colours::black.withAlpha (0.6f));
+    g.fillAll (Colours::black.withAlpha (0.55f));
     g.setColour (SwellColours::panel);
-    g.fillRoundedRectangle (card.toFloat(), 12.0f);
-    g.setColour (SwellColours::accent().withAlpha (0.6f));
-    g.drawRoundedRectangle (card.toFloat().reduced (0.5f), 12.0f, 1.2f);
+    g.fillRoundedRectangle (card.toFloat(), 10.0f);
 
     g.setColour (SwellColours::text);
-    g.setFont (FontOptions (18.0f, Font::bold));
+    g.setFont (FontOptions (17.0f, Font::bold));
     g.drawText (title, card.reduced (22, 0).removeFromTop (54), Justification::centredLeft);
 }
 
 void OverlayPanel::resized()
 {
-    card = getLocalBounds().reduced (50, 40);
+    card = getLocalBounds().reduced (40, 36);
     if (cardHeight > 0)
         card = card.withSizeKeepingCentre (card.getWidth(), jmin (card.getHeight(), cardHeight));
-    closeButton.setBounds (card.getRight() - 46, card.getY() + 14, 30, 28);
-    content = card.reduced (22, 0).withTrimmedTop (56).withTrimmedBottom (20);
+    closeButton.setBounds (card.getRight() - 74, card.getY() + 13, 58, 28);
+    content = card.reduced (22, 0).withTrimmedTop (54).withTrimmedBottom (20);
     layoutContent (content);
 }
 
-HelpOverlay::HelpOverlay() : OverlayPanel (fr ("HELP  —  How to use SWELL"))
+HelpOverlay::HelpOverlay() : OverlayPanel ("How it works")
 {
     text.setMultiLine (true, true);
     text.setReadOnly (true);
     text.setCaretVisible (false);
     text.setScrollbarsShown (true);
-    text.setColour (TextEditor::backgroundColourId, SwellColours::bg);
+    text.setColour (TextEditor::backgroundColourId, SwellColours::panel);
     text.setColour (TextEditor::outlineColourId, Colours::transparentBlack);
-    text.setFont (FontOptions (14.0f));
-    text.setBorder (BorderSize<int> (12));
-    const String help = (fr (
-        "HOW IT WORKS\n"
-        "Swell creates a reverse reverb: the reverb rises BEFORE the sound and stops right on its transient "
-        "(the attack). Two ways to use it:\n"
-        "  1. In real time on a mixer track (your DAW compensates the latency automatically).\n"
-        "  2. In RENDER mode: Swell makes an audio clip that you drag into the playlist.\n\n"
-
-        "RENDER → PLAYLIST MODE (recommended)\n"
-        "  1. CAPTURE, then start playback: capture starts on the first sound and stops when you stop "
-        "playback (or click STOP).  Or drop a sample on the plugin / use LOAD.\n"
-        "  2. Swell detects the transient and builds the clip. Turn the knobs: the clip updates by itself.\n"
-        "  3. PLAY to preview. With \"+ ORIGINAL SOUND\" you hear the rise followed by the sound.\n"
-        "  4. Drag the tile into the playlist and place the END of the clip right at the start of your sound.\n"
-        "     In SYNC mode the clip length lands exactly on the grid.\n"
-        "  FOLDER opens the folder where every clip is saved (Music/Swell Reverse).\n\n"
-
-        "RISE LENGTH\n"
-        "  SYNC off: LENGTH sets a free length in seconds.\n"
-        "  SYNC on: the same LENGTH knob picks a note value locked to the tempo (1/16 to 2 bars).\n\n"
-
-        "SOUND\n"
-        "  SHAPE: 0 % = long, gradual rise, 100 % = late rise that \"sucks in\".\n"
-        "  TONE: dark ↔ bright.\n"
-        "  LOW CUT: removes the low end of the reverb to keep the mix clean.\n"
-        "  WIDTH: mono ↔ wide stereo.\n"
-        "\n"
-        "ADVANCED (click ADVANCED to swap the bottom row)\n"
-        "  GAP: short silence between the end of the rise and the transient.\n"
-        "  GATE: chops the rise in rhythm (1/4 to 1/32, triplets).  Off = continuous rise.\n"
-        "  GATE DEPTH: how hard it chops (shown when the gate is on).\n"
-        "  GATE SMOOTH: 0 % = hard cut (stutter), 100 % = soft \"wou-wou\" wave.\n"
-        "  The gate is always open at the transient.  When the gate is on, the ADVANCED button says so.\n\n"
-
-        "OUTPUT\n"
-        "  MIX: 0 % = dry only, 50 % = dry + full reverb, 100 % = reverb only (great on a send).\n"
-        "  OUTPUT: output volume.  BYPASS: turns the effect off without changing the latency.\n\n"
-
-        "PRESETS\n"
-        "  Top menu: factory presets and your presets.  < > to step through them.\n"
-        "  SAVE stores your settings (Music/Swell Reverse/Presets).\n\n"
-
-        "TIPS\n"
-        "  • Double-click a knob = default value.  Cmd + drag = fine adjustment.\n"
-        "  • Hover any element to see its tooltip (can be turned off in SETTINGS).\n"
-        "  • In real time, if you change the length or the tempo, restart playback so your DAW realigns.\n"
-        "  • SETTINGS: interface colour, window size, tooltips, and the latency reported to your DAW.\n"));
-
-    // Titres en gras et en couleur, texte normal ensuite
+    text.setBorder (BorderSize<int> (0));
+    const String help = fr (
+        "Swell makes a reverse reverb: the reverb rises before your sound and stops right on its attack.\n\n"
+        "Make a clip\n"
+        "Drop a sample on the big area (or click it to load one). You can also press Capture, then play your track.\n"
+        "Turn the knobs: the clip updates by itself. Preview to listen.\n"
+        "Drag the clip into your playlist and put its end right where your sound starts.\n\n"
+        "Or use it live\n"
+        "Put Swell on a mixer track. Your DAW compensates the latency, so the rise lands before each hit.\n\n"
+        "Rooms\n"
+        "Room is tight, Hall is deep, Plate is bright, Cloud is huge and blurry. Classic is the Swell v2 sound.\n\n"
+        "Knobs\n"
+        "Length: how long the rise lasts. With Sync on, it follows your tempo (1/16 to 2 bars).\n"
+        "Shape: low = long, slow rise. High = late rise that sucks in.\n"
+        "Tone: dark to bright.   Width: mono to wide.\n"
+        "Duck: the reverb gets out of the way while your sound plays (live only).\n"
+        "Mix: 50 % = sound + full reverb, 100 % = reverb only (for a send).\n\n"
+        "More\n"
+        "Low cut, Gap (silence before the hit), Gate (chops the rise in rhythm), Depth and Smooth for the gate, Output.\n\n"
+        "Tips\n"
+        "Double-click a knob to reset it. Cmd + drag for fine moves. Clips are saved in Music/Swell Reverse.");
     for (auto& line : StringArray::fromLines (help))
     {
-        const auto firstWord = line.upToFirstOccurrenceOf (" ", false, false);
-        const bool heading = firstWord.length() >= 3 && ! line.startsWith (" ") && firstWord == firstWord.toUpperCase();
-        text.setFont (heading ? FontOptions (14.5f, Font::bold) : FontOptions (14.0f));
-        text.setColour (TextEditor::textColourId, heading ? SwellColours::accent() : SwellColours::text);
+        const bool heading = line.isNotEmpty() && line.length() < 18 && ! line.containsChar ('.');
+        text.setFont (heading ? FontOptions (14.0f, Font::bold) : FontOptions (14.0f));
+        text.setColour (TextEditor::textColourId, heading ? SwellColours::text : SwellColours::label);
         text.insertTextAtCaret (line + "\n");
     }
     text.moveCaretToTop (false);
@@ -587,9 +569,9 @@ void HelpOverlay::layoutContent (Rectangle<int> area)
     text.setBounds (area);
 }
 
-SettingsOverlay::SettingsOverlay() : OverlayPanel ("SETTINGS")
+SettingsOverlay::SettingsOverlay() : OverlayPanel ("Settings")
 {
-    setCardHeight (430);
+    setCardHeight (330);
     for (auto& s : SwellColours::swatches())
     {
         auto* b = swatchButtons.add (new TextButton());
@@ -602,27 +584,12 @@ SettingsOverlay::SettingsOverlay() : OverlayPanel ("SETTINGS")
     for (float s : { 0.75f, 1.0f, 1.25f, 1.5f })
     {
         auto* b = scaleButtons.add (new TextButton (String (roundToInt (s * 100)) + " %"));
-        b->setClickingTogglesState (false);
         b->onClick = [this, s] { currentScale = s; if (onScale) onScale (s); repaint(); };
         addAndMakeVisible (b);
     }
+    tooltipToggle.getProperties().set ("check", true);
     tooltipToggle.onClick = [this] { if (onTooltips) onTooltips (tooltipToggle.getToggleState()); };
     addAndMakeVisible (tooltipToggle);
-
-    folderButton.onClick = []
-    {
-        auto f = SwellAudioProcessor::getRenderFolder();
-        f.createDirectory();
-        f.revealToUser();
-    };
-    presetFolderButton.onClick = []
-    {
-        auto f = SwellAudioProcessor::getPresetFolder();
-        f.createDirectory();
-        f.revealToUser();
-    };
-    addAndMakeVisible (folderButton);
-    addAndMakeVisible (presetFolderButton);
 }
 
 void SettingsOverlay::setCurrent (Colour a, float s, bool tips)
@@ -636,179 +603,117 @@ void SettingsOverlay::setCurrent (Colour a, float s, bool tips)
 void SettingsOverlay::layoutContent (Rectangle<int> area)
 {
     colourLabel = area.removeFromTop (22);
-    auto row = area.removeFromTop (40);
-    const int sw = 40;
+    auto row = area.removeFromTop (30);
     for (auto* b : swatchButtons)
     {
-        b->setBounds (row.removeFromLeft (sw));
+        b->setBounds (row.removeFromLeft (30));
         row.removeFromLeft (10);
     }
-    area.removeFromTop (22);
+    area.removeFromTop (20);
 
     scaleLabel = area.removeFromTop (22);
-    row = area.removeFromTop (34);
+    row = area.removeFromTop (30);
     for (auto* b : scaleButtons)
     {
-        b->setBounds (row.removeFromLeft (84));
-        row.removeFromLeft (10);
+        b->setBounds (row.removeFromLeft (70));
+        row.removeFromLeft (8);
     }
-    area.removeFromTop (22);
-
-    otherLabel = area.removeFromTop (22);
-    tooltipToggle.setBounds (area.removeFromTop (34).removeFromLeft (150));
-    area.removeFromTop (12);
-    row = area.removeFromTop (34);
-    folderButton.setBounds (row.removeFromLeft (250));
-    row.removeFromLeft (10);
-    presetFolderButton.setBounds (row.removeFromLeft (270));
+    area.removeFromTop (20);
+    tooltipToggle.setBounds (area.removeFromTop (28).removeFromLeft (180));
 }
 
 void SettingsOverlay::paint (Graphics& g)
 {
     OverlayPanel::paint (g);
     g.setColour (SwellColours::dim);
-    g.setFont (FontOptions (12.0f, Font::bold));
-    g.drawText ("INTERFACE COLOUR", colourLabel, Justification::centredLeft);
-    g.drawText ("WINDOW SIZE", scaleLabel, Justification::centredLeft);
-    g.drawText ("OTHER", otherLabel, Justification::centredLeft);
+    g.setFont (FontOptions (13.0f));
+    g.drawText ("Colour", colourLabel, Justification::centredLeft);
+    g.drawText ("Window size", scaleLabel, Justification::centredLeft);
 
-    // repère sur la couleur et la taille actives
-    for (auto* b : swatchButtons)
-        if (b->findColour (TextButton::buttonColourId) == currentAccent)
-        {
-            g.setColour (SwellColours::text);
-            g.drawRoundedRectangle (b->getBounds().toFloat().expanded (3.0f), 8.0f, 2.0f);
-        }
+    // repère de la sélection courante
+    g.setColour (SwellColours::text);
+    for (int i = 0; i < swatchButtons.size(); ++i)
+        if (Colour (SwellColours::swatches()[(size_t) i].argb) == currentAccent)
+            g.drawRoundedRectangle (swatchButtons[i]->getBounds().toFloat().expanded (3.0f), 8.0f, 1.5f);
     for (int i = 0; i < scaleButtons.size(); ++i)
-        if (std::abs (currentScale - std::array<float, 4> { 0.75f, 1.0f, 1.25f, 1.5f }[(size_t) i]) < 0.01f)
-        {
-            g.setColour (SwellColours::accent());
-            g.drawRoundedRectangle (scaleButtons[i]->getBounds().toFloat().expanded (2.0f), 8.0f, 2.0f);
-        }
+        if (std::abs (currentScale - (0.75f + 0.25f * (float) i)) < 0.01f)
+            g.drawRoundedRectangle (scaleButtons[i]->getBounds().toFloat().expanded (2.0f), 8.0f, 1.2f);
 
-    // signature (+ latence / durée / tempo juste au-dessus)
-    auto bottom = getContentArea().removeFromBottom (44);
-    auto sig = bottom.removeFromBottom (20);
-    g.setFont (FontOptions (12.0f));
-    g.setColour (SwellColours::label);
-    g.drawText (info, bottom.removeFromTop (20), Justification::centredLeft);
     g.setColour (SwellColours::dim);
-    g.drawText ("SWELL Reverse Reverb  v" + String (SWELL_VERSION) + "  |  by @sevyondatracks", sig, Justification::centredLeft);
+    g.setFont (FontOptions (12.0f));
+    auto bottom = getContentArea().removeFromBottom (36);
+    g.drawText (info, bottom.removeFromTop (18), Justification::centredLeft);
+    g.drawText ("Swell Reverse Reverb  v" + String (SWELL_VERSION) + fr ("  ·  by @sevyondatracks"), bottom, Justification::centredLeft);
 }
 
 // ============================================================ Vue principale
 SwellMainView::SwellMainView (SwellAudioProcessor& p, SwellLookAndFeel& l)
-    : proc (p), lnf (l), display (p)
+    : proc (p), lnf (l), character (*p.apvts.getParameter (ParamID::character)), clip (p)
 {
     logoS = ImageCache::getFromMemory (BinaryData::logo_s_png, BinaryData::logo_s_pngSize);
 
-    addAndMakeVisible (display);
+    setupKnob (length,     ParamID::length,     "Length", "How long the rise lasts, in seconds.");
+    setupKnob (division,   ParamID::division,   "Length", "How long the rise lasts, locked to your tempo.");
+    division.label.setVisible (false);
+    setupKnob (shape,      ParamID::shape,      "Shape",  "Low: long, slow rise. High: late rise that sucks in.");
+    setupKnob (tone,       ParamID::tone,       "Tone",   "Dark to bright.");
+    setupKnob (width,      ParamID::width,      "Width",  "Mono to wide stereo.");
+    setupKnob (duck,       ParamID::duck,       "Duck",   "Pushes the reverb down while your sound plays.");
+    setupKnob (mix,        ParamID::mix,        "Mix",    "50 %: sound + full reverb. 100 %: reverb only.");
+    setupKnob (lowCut,     ParamID::lowCut,     "Low cut", "Cleans the low end of the reverb.");
+    setupKnob (gap,        ParamID::gap,        "Gap",    "Short silence between the rise and the hit.");
+    setupKnob (gate,       ParamID::gate,       "Gate",   "Chops the rise in rhythm. Off = smooth rise.");
+    setupKnob (gateDepth,  ParamID::gateDepth,  "Depth",  "How hard the gate chops.");
+    setupKnob (gateSmooth, ParamID::gateSmooth, "Smooth", "0 %: hard cut. 100 %: soft wave.");
+    setupKnob (output,     ParamID::output,     "Output", "Output level (also used for clips).");
 
-    setupKnob (length,     ParamID::length,     "LENGTH",      "Free rise length in seconds (SYNC off).");
-    setupKnob (division,   ParamID::division,   "LENGTH",      "Rise length as a note value, locked to your DAW tempo (SYNC on).");
-    division.label.setVisible (false);   // le titre LENGTH est commun aux deux boutons
-    setupKnob (shape,      ParamID::shape,      "SHAPE",       "Rise shape: gradual (low) or a late rise that sucks in (high).");
-    setupKnob (tone,       ParamID::tone,       "TONE",        fr ("Reverb colour: dark ↔ bright."));
-    setupKnob (lowCut,     ParamID::lowCut,     "LOW CUT",     "Removes the low end of the reverb to keep the mix clean.");
-    setupKnob (width,      ParamID::width,      "WIDTH",       "Stereo width of the reverb.");
-    setupKnob (gap,        ParamID::gap,        "GAP",         "Silence between the end of the rise and the transient.");
-    setupKnob (gateDepth,  ParamID::gateDepth,  "GATE DEPTH",  "Gate intensity (needs GATE on).");
-    setupKnob (gateSmooth, ParamID::gateSmooth, "GATE SMOOTH", "0 % = hard cut, 100 % = soft \"wou-wou\" wave.");
-    setupKnob (mix,        ParamID::mix,        "MIX",         "0 % = dry only, 50 % = dry + reverb, 100 % = reverb only.");
-    setupKnob (output,     ParamID::output,     "OUTPUT",      "Output volume (also applied to rendered clips).");
+    addAndMakeVisible (character);
 
-    // Presets
-    presetBox.setTextWhenNothingSelected ("Presets");
-    presetBox.setTooltip ("Factory presets and your presets.");
-    presetBox.onChange = [this]
-    {
-        const int id = presetBox.getSelectedId();
-        if (id <= 0) return;
-        if (id < 1000) proc.loadFactoryPreset (id - 1);
-        else           proc.loadUserPreset (presetBox.getText());
-        lastPresetName = proc.getCurrentPresetName();
-    };
-    addAndMakeVisible (presetBox);
-    prevPreset.onClick = [this] { stepPreset (-1); };
-    nextPreset.onClick = [this] { stepPreset (+1); };
-    prevPreset.setTooltip ("Previous preset");
-    nextPreset.setTooltip ("Next preset");
-    addAndMakeVisible (prevPreset);
-    addAndMakeVisible (nextPreset);
-    saveButton.onClick = [this] { savePresetDialog(); };
-    saveButton.setTooltip ("Save the current settings as a preset.");
-    addAndMakeVisible (saveButton);
-    refreshPresetList();
-
-    helpButton.onClick = [this] { showHelp(); };
-    helpButton.setTooltip ("Help: what every control does.");
-    addAndMakeVisible (helpButton);
-    settingsButton.onClick = [this] { showSettings(); };
-    settingsButton.setTooltip ("Colour, window size, tooltips.");
-    addAndMakeVisible (settingsButton);
-
-    // Rangée ADVANCED : Gap + Gate (menu + depth + smooth) regroupés
-    advancedButton.setTooltip ("Gap and rhythmic gate: swaps the bottom row.");
-    advancedButton.setClickingTogglesState (true);
-    advancedButton.onClick = [this] { setAdvancedOpen (advancedButton.getToggleState()); };
-    addAndMakeVisible (advancedButton);
-
-    gateLabel.setText ("GATE", dontSendNotification);
-    gateLabel.setFont (FontOptions (10.5f, Font::bold));
-    gateLabel.setColour (Label::textColourId, SwellColours::label);
-    gateLabel.setJustificationType (Justification::centred);
-    addAndMakeVisible (gateLabel);
-    if (auto* choice = dynamic_cast<AudioParameterChoice*> (p.apvts.getParameter (ParamID::gate)))
-        gateBox.addItemList (choice->choices, 1);
-    gateBox.setJustificationType (Justification::centred);
-    gateBox.setTooltip ("Rhythmic gate on the rise (Off = continuous rise).");
-    addAndMakeVisible (gateBox);
-    gateAttachment = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (p.apvts, ParamID::gate, gateBox);
-    gateBox.onChange = [this] { updateEnablement(); display.repaint(); };
-
-    // Bypass
-    bypassButton.getProperties().set ("danger", true);
-    bypassButton.setTooltip ("Turns the effect off (latency stays the same).");
-    addAndMakeVisible (bypassButton);
-    bypassAttachment = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, ParamID::bypass, bypassButton);
-
-    // Sync
-    syncButton.setTooltip ("Rise length locked to your DAW tempo.");
+    syncButton.setTooltip ("Lock the rise length to your DAW tempo.");
     addAndMakeVisible (syncButton);
     syncAttachment = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, ParamID::sync, syncButton);
-    syncButton.onStateChange = [this] { updateEnablement(); };
+    syncButton.onStateChange = [this] { updateVisibility(); };
 
-    // Render
-    captureButton.onClick = [this] { proc.toggleCapture(); };
-    captureButton.setTooltip ("Arm the capture, then start playback: records the sound coming into Swell.");
-    loadButton.onClick = [this] { chooseFile(); };
-    loadButton.setTooltip ("Load a sample (or drop it straight onto the plugin).");
-    playButton.onClick = [this] { proc.togglePreview(); };
-    playButton.setTooltip ("Preview the rendered clip.");
-    folderButton.onClick = []
+    moreButton.setClickingTogglesState (true);
+    moreButton.setTooltip ("Low cut, gap, gate and output.");
+    moreButton.onClick = [this] { setMoreOpen (moreButton.getToggleState()); };
+    addAndMakeVisible (moreButton);
+
+    // En-tête : preset au centre-droite, menu à droite
+    prevPreset.setButtonText (String (CharPointer_UTF8 ("\xe2\x80\xb9")));
+    nextPreset.setButtonText (String (CharPointer_UTF8 ("\xe2\x80\xba")));
+    menuButton.setButtonText (String (CharPointer_UTF8 ("\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2")));
+    for (auto* b : { &prevPreset, &nextPreset, &presetButton, &menuButton })
     {
-        auto f = SwellAudioProcessor::getRenderFolder();
-        f.createDirectory();
-        f.revealToUser();
-    };
-    folderButton.setTooltip ("Opens the folder where clips are saved.");
-    for (auto* b : { &loadButton, &playButton, &folderButton })
-        b->setCompact (true);
-    withSourceButton.getProperties().set ("check", true);
-    withSourceButton.setToggleState (proc.getPreviewWithSource(), dontSendNotification);
-    withSourceButton.onClick = [this] { proc.setPreviewWithSource (withSourceButton.getToggleState()); };
-    withSourceButton.setTooltip ("Preview: plays the original sound right after the rise.");
-    for (auto* c : std::initializer_list<Component*> { &captureButton, &loadButton, &playButton, &folderButton, &withSourceButton, &tile })
-        addAndMakeVisible (c);
-    tile.setTooltip ("Drag this tile into your DAW playlist.");
-    renderStatus.setFont (FontOptions (12.0f));
-    renderStatus.setJustificationType (Justification::centredLeft);
-    addAndMakeVisible (renderStatus);
+        b->getProperties().set ("flat", true);
+        addAndMakeVisible (b);
+    }
+    prevPreset.getProperties().set ("fontSize", 20.0f);
+    nextPreset.getProperties().set ("fontSize", 20.0f);
+    menuButton.getProperties().set ("fontSize", 10.0f);
+    presetButton.getProperties().set ("fontSize", 14.0f);
+    prevPreset.onClick   = [this] { stepPreset (-1); };
+    nextPreset.onClick   = [this] { stepPreset (+1); };
+    presetButton.onClick = [this] { showPresetMenu(); };
+    menuButton.onClick   = [this] { showMainMenu(); };
+    presetButton.setTooltip ("Presets");
+    menuButton.setTooltip ("Save preset, folders, help, settings");
 
-    styleBigKnobs();
-    renderStatus.setColour (Label::textColourId, SwellColours::label);
-    setAdvancedOpen (false);
-    display.refresh();
+    // Clip + actions
+    addAndMakeVisible (clip);
+    clip.onClickEmpty = [this] { chooseFile(); };
+    captureButton.onClick = [this] { proc.toggleCapture(); };
+    captureButton.setTooltip ("Arm, then press play in your DAW. Recording starts on the first sound and stops with playback.");
+    playButton.onClick = [this] { proc.togglePreview(); };
+    playButton.setTooltip ("Listen to the clip, followed by your sound.");
+    dragButton.setPrimary (true);
+    dragButton.onDragOut = [this] { clip.startDrag(); };
+    dragButton.setTooltip ("Drag this into your playlist. The end of the clip lands on the hit.");
+    for (auto* b : { &captureButton, &playButton, &dragButton })
+        addAndMakeVisible (b);
+
+    clip.setRiseEnvelope (proc.getDisplayPeaks());
+    setMoreOpen (false);
     setSize (designW, designH);
     startTimerHz (30);
 }
@@ -830,114 +735,136 @@ void SwellMainView::setupKnob (Knob& k, const String& paramId, const String& nam
 
     k.label.setText (name, dontSendNotification);
     k.label.setJustificationType (Justification::centred);
-    k.label.setFont (FontOptions (10.5f, Font::bold));
-    k.label.setColour (Label::textColourId, SwellColours::label);
-    k.label.setMinimumHorizontalScale (1.0f);
+    k.label.setFont (FontOptions (13.0f));
+    k.label.setColour (Label::textColourId, SwellColours::dim);
+    k.label.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (k.label);
 
     k.attachment = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, paramId, k.slider);
     if (auto* param = proc.apvts.getParameter (paramId))
         k.slider.setDoubleClickReturnValue (true, param->convertFrom0to1 (param->getDefaultValue()));
-    k.slider.onValueChange = [this] { display.repaint(); };
 }
 
-// Les 3 grands boutons : titre plus gros, valeur en clair (l'arc garde la couleur d'accent)
-void SwellMainView::styleBigKnobs()
+void SwellMainView::setMoreOpen (bool open)
 {
-    for (auto* k : { &length, &division, &shape, &mix })
-    {
-        k->label.setFont (FontOptions (13.0f, Font::bold));
-        k->label.setColour (Label::textColourId, SwellColours::text);
-        k->slider.setTextBoxStyle (Slider::TextBoxBelow, false, 130, 22);
-        k->slider.setColour (Slider::textBoxTextColourId, SwellColours::text);
-    }
+    moreOpen = open;
+    moreButton.setToggleState (open, dontSendNotification);
+    updateVisibility();
 }
 
-void SwellMainView::setAdvancedOpen (bool open)
+void SwellMainView::updateVisibility()
 {
-    advancedOpen = open;
-    advancedButton.setToggleState (open, dontSendNotification);
-    updateEnablement();
-}
-
-void SwellMainView::updateEnablement()
-{
-    // SYNC : le gros bouton LENGTH affiche la division (1/2, 1/4...) au même endroit
     const bool sync = syncButton.getToggleState();
-    length.slider.setVisible (! sync);
-    division.slider.setVisible (sync);
-
-    // Rangée du bas : 4 réglages de son, ou Gap + Gate quand ADVANCED est ouvert
-    const bool gateOn = gateBox.getSelectedItemIndex() > 0;
-    for (auto* k : soundKnobs)
+    for (auto* k : mainKnobs)
     {
-        k->slider.setVisible (! advancedOpen);
-        k->label.setVisible (! advancedOpen);
+        k->slider.setVisible (! moreOpen);
+        k->label.setVisible (! moreOpen);
     }
-    gap.slider.setVisible (advancedOpen);
-    gap.label.setVisible (advancedOpen);
-    gateLabel.setVisible (advancedOpen);
-    gateBox.setVisible (advancedOpen);
-    for (auto* k : { &gateDepth, &gateSmooth })   // seulement si le gate est actif
-    {
-        k->slider.setVisible (advancedOpen && gateOn);
-        k->label.setVisible (advancedOpen && gateOn);
-    }
+    length.slider.setVisible (! moreOpen && ! sync);
+    division.slider.setVisible (! moreOpen && sync);
 
-    // Le bouton signale le gate actif même quand la rangée est fermée
-    const String advText = (! advancedOpen && gateOn) ? fr ("ADVANCED  ·  GATE ") + gateBox.getText() : String ("ADVANCED");
-    if (advancedButton.getButtonText() != advText)
+    for (auto* k : moreKnobs)
     {
-        advancedButton.setButtonText (advText);
-        resized();   // la largeur du bouton suit son texte
+        k->slider.setVisible (moreOpen);
+        k->label.setVisible (moreOpen);
     }
-    repaint (gateHintArea);
-}
+    const bool gateOn = proc.apvts.getRawParameterValue (ParamID::gate)->load() > 0.5f;
+    gateDepth.slider.setEnabled (gateOn);
+    gateSmooth.slider.setEnabled (gateOn);
+    gateDepth.label.setAlpha (gateOn ? 1.0f : 0.4f);
+    gateSmooth.label.setAlpha (gateOn ? 1.0f : 0.4f);
 
-void SwellMainView::refreshPresetList()
-{
-    presetBox.clear (dontSendNotification);
-    presetBox.addSectionHeading ("FACTORY");
-    auto factory = proc.getFactoryPresetNames();
-    for (int i = 0; i < factory.size(); ++i)
-        presetBox.addItem (factory[i], i + 1);
-
-    auto user = proc.getUserPresetNames();
-    if (! user.isEmpty())
-    {
-        presetBox.addSeparator();
-        presetBox.addSectionHeading ("MY PRESETS");
-        for (int i = 0; i < user.size(); ++i)
-            presetBox.addItem (user[i], 1000 + i);
-    }
-    lastPresetName = proc.getCurrentPresetName();
-    presetBox.setText (lastPresetName, dontSendNotification);
+    // "More" signale le gate actif même fermé
+    const String moreText = (! moreOpen && gateOn) ? fr ("More  ·  gate on") : String ("More");
+    if (moreButton.getButtonText() != moreText)
+        moreButton.setButtonText (moreText);
 }
 
 void SwellMainView::stepPreset (int delta)
 {
-    const int n = presetBox.getNumItems();
+    auto factory = proc.getFactoryPresetNames();
+    auto user    = proc.getUserPresetNames();
+    const int n  = factory.size() + user.size();
     if (n == 0) return;
-    int idx = presetBox.getSelectedItemIndex();
+
+    const auto current = proc.getCurrentPresetName();
+    int idx = factory.indexOf (current);
+    if (idx < 0 && user.contains (current))
+        idx = factory.size() + user.indexOf (current);
     idx = idx < 0 ? 0 : (idx + delta + n) % n;
-    presetBox.setSelectedItemIndex (idx, sendNotificationSync);
+
+    if (idx < factory.size()) proc.loadFactoryPreset (idx);
+    else                      proc.loadUserPreset (user[idx - factory.size()]);
+}
+
+void SwellMainView::showPresetMenu()
+{
+    PopupMenu m;
+    m.setLookAndFeel (&lnf);
+    const auto current = proc.getCurrentPresetName();
+    auto factory = proc.getFactoryPresetNames();
+    m.addSectionHeader ("Factory");
+    for (int i = 0; i < factory.size(); ++i)
+        m.addItem (i + 1, factory[i], true, factory[i] == current);
+    auto user = proc.getUserPresetNames();
+    if (! user.isEmpty())
+    {
+        m.addSectionHeader ("My presets");
+        for (int i = 0; i < user.size(); ++i)
+            m.addItem (1000 + i, user[i], true, user[i] == current);
+    }
+    m.showMenuAsync (PopupMenu::Options().withTargetComponent (presetButton).withMinimumWidth (presetButton.getWidth()),
+                     [this, user] (int id)
+                     {
+                         if (id <= 0) return;
+                         if (id < 1000) proc.loadFactoryPreset (id - 1);
+                         else           proc.loadUserPreset (user[id - 1000]);
+                     });
+}
+
+void SwellMainView::showMainMenu()
+{
+    PopupMenu m;
+    m.setLookAndFeel (&lnf);
+    m.addItem (1, fr ("Save preset…"));
+    m.addItem (2, "Load a sample");
+    m.addSeparator();
+    m.addItem (3, "Preview with the original sound", true, proc.getPreviewWithSource());
+    m.addItem (4, "Open clips folder");
+    m.addItem (5, "Open presets folder");
+    m.addSeparator();
+    m.addItem (6, "How it works");
+    m.addItem (7, "Settings");
+    m.showMenuAsync (PopupMenu::Options().withTargetComponent (menuButton),
+                     [this] (int id)
+                     {
+                         switch (id)
+                         {
+                             case 1: savePresetDialog(); break;
+                             case 2: chooseFile(); break;
+                             case 3: proc.setPreviewWithSource (! proc.getPreviewWithSource()); break;
+                             case 4: { auto f = SwellAudioProcessor::getRenderFolder(); f.createDirectory(); f.revealToUser(); break; }
+                             case 5: { auto f = SwellAudioProcessor::getPresetFolder(); f.createDirectory(); f.revealToUser(); break; }
+                             case 6: showHelp(); break;
+                             case 7: showSettings(); break;
+                             default: break;
+                         }
+                     });
 }
 
 void SwellMainView::savePresetDialog()
 {
-    auto* w = new AlertWindow ("Save preset", "Preset name:", MessageBoxIconType::NoIcon, this);
+    auto* w = new AlertWindow ("Save preset", "Name", MessageBoxIconType::NoIcon, this);
     w->setLookAndFeel (&lnf);
     w->addTextEditor ("name", proc.getCurrentPresetName() == "Init" ? String() : proc.getCurrentPresetName());
-    w->addButton ("SAVE", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("CANCEL", 0, KeyPress (KeyPress::escapeKey));
+    w->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
+    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
 
     Component::SafePointer<SwellMainView> safe (this);
     w->enterModalState (true, ModalCallbackFunction::create ([safe, w] (int result)
     {
-        if (result != 1 || safe == nullptr)
-            return;
-        if (safe->proc.saveUserPreset (w->getTextEditorContents ("name")))
-            safe->refreshPresetList();
+        if (result == 1 && safe != nullptr)
+            safe->proc.saveUserPreset (w->getTextEditorContents ("name"));
     }), true);
 }
 
@@ -966,7 +893,7 @@ void SwellMainView::showSettings()
     settings = std::make_unique<SettingsOverlay>();
     auto& pf = SwellSettings::file();
     settings->setCurrent (SwellColours::accent(), (float) pf.getDoubleValue ("uiScale", 1.0), pf.getBoolValue ("tooltips", true));
-    settings->setInfo ("LATENCY " + String (roundToInt (proc.getLatencyMs())) + fr (" ms (reported to your DAW)  ·  Rise ")
+    settings->setInfo ("Latency " + String (roundToInt (proc.getLatencyMs())) + fr (" ms  ·  rise ")
                        + String (proc.getLengthSeconds(), 2) + fr (" s  ·  ") + String (proc.getHostBpm(), 1) + " BPM");
     settings->onAccent   = [this] (Colour c) { applyAccent (c); };
     settings->onScale    = [this] (float s) { if (onScaleChange) onScaleChange (s); };
@@ -981,8 +908,6 @@ void SwellMainView::applyAccent (Colour c)
     SwellColours::setAccent (c);
     SwellSettings::file().setValue ("accent", c.toString());
     lnf.refreshColours();
-    styleBigKnobs();
-    // force la mise à jour de tous les composants
     std::function<void (Component&)> refresh = [&] (Component& comp)
     {
         comp.sendLookAndFeelChange();
@@ -1004,7 +929,7 @@ bool SwellMainView::isInterestedInFileDrag (const StringArray& files)
 
 void SwellMainView::filesDropped (const StringArray& files, int, int)
 {
-    tile.setHighlight (false);
+    clip.setHighlight (false);
     for (auto& f : files)
         if (File (f).hasFileExtension ("wav;aif;aiff;flac;mp3;m4a;ogg"))
         {
@@ -1016,7 +941,7 @@ void SwellMainView::filesDropped (const StringArray& files, int, int)
 void SwellMainView::timerCallback()
 {
     // Outil de dev pour les captures du README :
-    // SWELL_SNAPSHOT=<fichier.png> [SWELL_SNAPSHOT_SAMPLE=<son>] [SWELL_SNAPSHOT_OVERLAY=help|settings|advanced]
+    // SWELL_SNAPSHOT=<fichier.png> [SWELL_SNAPSHOT_SAMPLE=<son>] [SWELL_SNAPSHOT_OVERLAY=help|settings|more]
     if (! snapshotChecked)
     {
         snapshotChecked = true;
@@ -1029,7 +954,7 @@ void SwellMainView::timerCallback()
             const auto overlay = SystemStats::getEnvironmentVariable ("SWELL_SNAPSHOT_OVERLAY", {});
             if (overlay == "help")     showHelp();
             if (overlay == "settings") showSettings();
-            if (overlay == "advanced") setAdvancedOpen (true);
+            if (overlay == "more")     setMoreOpen (true);
             Timer::callAfterDelay (3000, [sp = Component::SafePointer<SwellMainView> (this), out]
             {
                 if (sp == nullptr) return;
@@ -1049,232 +974,127 @@ void SwellMainView::timerCallback()
     if (const int v = proc.getDisplayVersion(); v != lastDisplayVersion)
     {
         lastDisplayVersion = v;
-        display.refresh();
+        clip.setRiseEnvelope (proc.getDisplayPeaks());
     }
 
     if (const int v = proc.getRenderVersion(); v != lastRenderVersion)
     {
         lastRenderVersion = v;
         auto info = proc.getRenderInfo();
-        renderStatus.setText (info.status, dontSendNotification);
-        tile.setClip (info.file, info.envelope);
-        playButton.setEnabled (info.file.existsAsFile());
+        clip.setClip (info.file, info.peaks);
+        const bool ready = info.file.existsAsFile();
+        if (info.busy)       clip.setStatus (fr ("Rendering…"));
+        else if (ready)      clip.setStatus (info.file.getFileNameWithoutExtension());
+        else                 clip.setStatus (info.status);
+        clip.setTooltip (ready ? "Drag the clip into your playlist. Its end lands on the hit." : String());
+        playButton.setEnabled (ready);
+        dragButton.setEnabled (ready);
     }
 
     if (proc.getCurrentPresetName() != lastPresetName)
     {
         lastPresetName = proc.getCurrentPresetName();
-        presetBox.setText (lastPresetName, dontSendNotification);
+        presetButton.setButtonText (lastPresetName);
     }
-
-    // Vumètre avec retombée douce
-    meterL = jmax (proc.getOutputPeak (0), meterL * 0.85f);
-    meterR = jmax (proc.getOutputPeak (1), meterR * 0.85f);
-    display.setMeter (meterL, meterR);
 
     // Pré-écoute
     const bool playing = proc.isPreviewPlaying();
-    playButton.setButtonText (playing ? "STOP" : "PLAY");
-    playButton.setActive (playing);
-    tile.setPlayhead (playing ? proc.getPreviewProgress() : -1.0f, proc.getPreviewClipFraction());
+    const String playText = playing ? "Stop" : "Preview";
+    if (playButton.getButtonText() != playText)
+        playButton.setButtonText (playText);
+    clip.setPlayhead (playing ? proc.getPreviewProgress() : -1.0f, proc.getPreviewClipFraction());
 
     // Capture
     ++blink;
+    String capText = "Capture";
+    bool recording = false;
     switch (proc.getCaptureState())
     {
-        case SwellAudioProcessor::CaptureState::idle:
-            captureButton.setButtonText ("CAPTURE");
-            captureButton.setColour (TextButton::buttonColourId, SwellColours::panel);
-            break;
-        case SwellAudioProcessor::CaptureState::armed:
-            captureButton.setButtonText (fr ("ARMED…"));
-            captureButton.setColour (TextButton::buttonColourId,
-                                     (blink / 10) % 2 ? SwellColours::rec.withAlpha (0.6f) : SwellColours::panel);
-            break;
-        case SwellAudioProcessor::CaptureState::recording:
-            captureButton.setButtonText ("STOP " + String (proc.getCaptureSeconds(), 1) + "s");
-            captureButton.setColour (TextButton::buttonColourId, SwellColours::rec);
-            break;
+        case SwellAudioProcessor::CaptureState::idle:      break;
+        case SwellAudioProcessor::CaptureState::armed:     capText = (blink / 12) % 2 ? fr ("Waiting for play…") : fr ("Press play…"); break;
+        case SwellAudioProcessor::CaptureState::recording: capText = "Stop  " + String (proc.getCaptureSeconds(), 1) + " s"; recording = true; break;
     }
+    if (captureButton.getButtonText() != capText)
+        captureButton.setButtonText (capText);
+    captureButton.setRecording (recording);
 
     if (blink % 6 == 0)
-        updateEnablement();   // filet de sécurité (preset chargé, automation)
+        updateVisibility();   // preset chargé, automation
 }
 
 void SwellMainView::paint (Graphics& g)
 {
     g.fillAll (SwellColours::bg);
 
-    // En-tête : logo S + nom du plugin
-    auto header = getLocalBounds().removeFromTop (64).reduced (22, 0);
+    // En-tête : logo + nom, sobre
+    auto header = getLocalBounds().removeFromTop (60).reduced (24, 0);
     if (logoS.isValid())
     {
         g.setOpacity (1.0f);
-        g.drawImage (logoS, header.removeFromLeft (44).withSizeKeepingCentre (40, 36).toFloat(), RectanglePlacement::centred);
+        g.drawImage (logoS, header.removeFromLeft (26).withSizeKeepingCentre (26, 24).toFloat(), RectanglePlacement::centred);
         header.removeFromLeft (10);
     }
-    auto titleArea = header.removeFromLeft (150).withSizeKeepingCentre (150, 48);
+    const Font title (FontOptions (19.0f, Font::bold));
+    const float tw = GlyphArrangement::getStringWidth (title, "Swell");
     g.setColour (SwellColours::text);
-    g.setFont (FontOptions (28.0f, Font::bold));
-    g.drawText ("SWELL", titleArea.removeFromTop (30), Justification::bottomLeft);
-    g.setColour (SwellColours::accent());
-    g.setFont (FontOptions (10.5f, Font::bold));
-    g.drawText ("R E V E R S E   R E V E R B", titleArea, Justification::centredLeft);
-
-    // Panneau Render
-    if (! renderPanelArea.isEmpty())
-    {
-        g.setColour (SwellColours::panel);
-        g.fillRoundedRectangle (renderPanelArea.toFloat(), 10.0f);
-        g.setColour (SwellColours::label);
-        g.setFont (FontOptions (12.0f, Font::bold));
-        g.drawText (fr ("RENDER  →  PLAYLIST"), renderPanelArea.reduced (14, 8).removeFromTop (16), Justification::centredLeft);
-    }
-
-    // Rangée ADVANCED avec le gate sur Off : on explique où sont passés Depth / Smooth
-    if (advancedOpen && gateBox.getSelectedItemIndex() <= 0 && ! gateHintArea.isEmpty())
-    {
-        g.setColour (SwellColours::dim);
-        g.setFont (FontOptions (12.0f));
-        g.drawFittedText (fr ("Pick a GATE rate to chop the rise:\nDEPTH and SMOOTH appear here."),
-                          gateHintArea, Justification::centred, 2);
-    }
-
-    // Séparation entre les grands boutons et les petits
-    if (! knobDivider.isEmpty())
-    {
-        g.setColour (SwellColours::track.withAlpha (0.7f));
-        g.drawHorizontalLine (knobDivider.getCentreY(), (float) knobDivider.getX(), (float) knobDivider.getRight());
-    }
-
-    // Pied de page : nom + version à gauche, by @sevyondatracks + logo à droite
-    if (! footerArea.isEmpty())
-    {
-        auto f = footerArea;
-        g.setColour (SwellColours::track.withAlpha (0.7f));
-        g.drawHorizontalLine (f.getY() + 2, (float) f.getX(), (float) f.getRight());
-        f.removeFromTop (4);
-
-        g.setColour (SwellColours::dim);
-        g.setFont (FontOptions (12.0f));
-        g.drawText (fr ("SWELL Reverse Reverb  ·  v") + String (SWELL_VERSION), f, Justification::centredLeft);
-
-        if (logoS.isValid())
-        {
-            g.setOpacity (0.95f);
-            g.drawImage (logoS, f.removeFromRight (26).withSizeKeepingCentre (22, 20).toFloat(), RectanglePlacement::centred);
-            f.removeFromRight (8);
-        }
-        g.setColour (SwellColours::dim);
-        g.drawText ("by @sevyondatracks", f, Justification::centredRight);
-    }
-}
-
-void SwellMainView::layoutSmallRow()
-{
-    auto row = smallRowArea;
-    const int sw = row.getWidth() / 4;
-    auto place = [] (Knob& k, Rectangle<int> cell)
-    {
-        k.label.setBounds (cell.removeFromTop (14));
-        k.slider.setBounds (cell.reduced (8, 0));
-    };
-
-    auto r = row;
-    for (auto* k : soundKnobs)
-        place (*k, r.removeFromLeft (sw));
-
-    r = row;
-    place (gap, r.removeFromLeft (sw));
-    auto gateCell = r.removeFromLeft (sw);
-    gateLabel.setBounds (gateCell.removeFromTop (14));
-    gateBox.setBounds (gateCell.withSizeKeepingCentre (gateCell.getWidth() - 30, 30).translated (0, -10));
-    gateHintArea = r.reduced (10, 14);
-    place (gateDepth, r.removeFromLeft (sw));
-    place (gateSmooth, r);
+    g.setFont (title);
+    g.drawText ("Swell", header.removeFromLeft ((int) tw + 2), Justification::centredLeft);
+    header.removeFromLeft (8);
+    g.setColour (SwellColours::dim);
+    g.setFont (FontOptions (15.0f));
+    g.drawText ("Reverse Reverb", header.translated (0, 1), Justification::centredLeft);
 }
 
 void SwellMainView::resized()
 {
-    auto area = getLocalBounds().reduced (20, 0);
+    auto area = getLocalBounds().reduced (24, 0);
 
-    // En-tête : presets + aide + settings à droite
-    auto header = area.removeFromTop (64);
-    auto pr = header.removeFromRight (420).withSizeKeepingCentre (420, 30);
-    settingsButton.setBounds (pr.removeFromRight (82));
-    pr.removeFromRight (6);
-    helpButton.setBounds (pr.removeFromRight (30));
-    pr.removeFromRight (10);
-    saveButton.setBounds (pr.removeFromRight (56));
-    pr.removeFromRight (6);
-    nextPreset.setBounds (pr.removeFromRight (26));
-    pr.removeFromRight (4);
-    prevPreset.setBounds (pr.removeFromLeft (26));
-    pr.removeFromLeft (4);
-    presetBox.setBounds (pr);
+    // En-tête : ‹ preset ›  ···
+    auto header = area.removeFromTop (60);
+    menuButton.setBounds (header.removeFromRight (34).withSizeKeepingCentre (34, 30));
+    header.removeFromRight (10);
+    nextPreset.setBounds (header.removeFromRight (26).withSizeKeepingCentre (26, 30));
+    presetButton.setBounds (header.removeFromRight (130).withSizeKeepingCentre (130, 30));
+    prevPreset.setBounds (header.removeFromRight (26).withSizeKeepingCentre (26, 30));
 
-    // Barre : ADVANCED à gauche, bypass + sync à droite
-    // (boutons plus compacts : 26 px de haut, largeur ajustée au texte)
-    auto bar = area.removeFromTop (32).withSizeKeepingCentre (area.getWidth(), 26);
-    const int advW = roundToInt (GlyphArrangement::getStringWidth (Font (FontOptions (11.5f, Font::bold)),
-                                                                   advancedButton.getButtonText())) + 30;
-    advancedButton.setBounds (bar.removeFromLeft (advW));
-    auto right = bar.removeFromRight (64 + 8 + 74);
-    bypassButton.setBounds (right.removeFromLeft (74));
-    right.removeFromLeft (8);
-    syncButton.setBounds (right);
+    // Rooms à gauche, Sync à droite
+    auto tabs = area.removeFromTop (34);
+    syncButton.setBounds (tabs.removeFromRight (60).withSizeKeepingCentre (60, 24));
+    character.setBounds (tabs.withSizeKeepingCentre (tabs.getWidth(), 24));
+    area.removeFromTop (8);
 
-    area.removeFromTop (10);
-    display.setBounds (area.removeFromTop (118));
-    area.removeFromTop (14);
+    clip.setBounds (area.removeFromTop (196));
+    area.removeFromTop (12);
 
-    // Pied de page et panneau Render (depuis le bas)
-    footerArea = area.removeFromBottom (32);
-    renderPanelArea = area.removeFromBottom (156);
-    area.removeFromBottom (10);
+    auto actions = area.removeFromTop (40);
+    const int bw = (actions.getWidth() - 20) / 3;
+    captureButton.setBounds (actions.removeFromLeft (bw));
+    actions.removeFromLeft (10);
+    playButton.setBounds (actions.removeFromLeft (bw));
+    actions.removeFromLeft (10);
+    dragButton.setBounds (actions);
 
+    // Pied : More
+    auto footer = area.removeFromBottom (36);
+    moreButton.setBounds (footer.removeFromLeft (160).withSizeKeepingCentre (160, 24));
+
+    // Une seule rangée de 6 boutons (principaux ou More, à la même place)
+    area.removeFromTop (16);
+    knobArea = area;
+    auto placeRow = [this] (const std::array<Knob*, 6>& row)
     {
-        auto rp = renderPanelArea.reduced (14, 10);
-        rp.removeFromTop (22);
-        renderStatus.setBounds (rp.removeFromBottom (20));
-        rp.removeFromBottom (4);
-        // CAPTURE en grand, LOAD / PLAY / FOLDER en petites icônes, + ORIGINAL SOUND en case à cocher
-        auto col = rp.removeFromLeft (262);
-        captureButton.setBounds (col.removeFromLeft (112));
-        col.removeFromLeft (10);
-        auto stack = col.withSizeKeepingCentre (col.getWidth(), 38 + 10 + 24);
-        auto icons = stack.removeFromTop (38);
-        const int iw = (icons.getWidth() - 12) / 3;
-        for (auto* b : { &loadButton, &playButton, &folderButton })
+        auto r = knobArea;
+        const int cw = r.getWidth() / 6;
+        for (auto* k : row)
         {
-            b->setBounds (icons.removeFromLeft (iw));
-            icons.removeFromLeft (6);
+            auto cell = r.removeFromLeft (cw);
+            k->label.setBounds (cell.removeFromTop (18));
+            k->slider.setBounds (cell.withSizeKeepingCentre (cw, jmin (cell.getHeight(), 92)));
         }
-        stack.removeFromTop (10);
-        withSourceButton.setBounds (stack);
-        rp.removeFromLeft (12);
-        tile.setBounds (rp);
-    }
-
-    // Les 3 réglages principaux en grand...
-    smallRowArea = area.removeFromBottom (92).withSizeKeepingCentre (620, 92);
-    knobDivider = area.removeFromBottom (10).reduced (10, 0);
-    auto bigRow = area.withSizeKeepingCentre (600, area.getHeight());
-    const int bw = bigRow.getWidth() / 3;
-    for (auto* k : bigKnobs)
-    {
-        auto cell = bigRow.removeFromLeft (bw);
-        k->label.setBounds (cell.removeFromTop (18));
-        auto knobArea = cell.withSizeKeepingCentre (jmin (cell.getHeight() - 22, bw), cell.getHeight()).reduced (0, 2);
-        // SHAPE au centre en grand, LENGTH et MIX un peu plus petits (valeurs alignées en bas)
-        if (k != &shape)
-            knobArea = knobArea.withSizeKeepingCentre (roundToInt (knobArea.getWidth() * 0.62f), knobArea.getHeight());
-        k->slider.setBounds (knobArea);
-    }
+    };
+    placeRow (mainKnobs);
+    placeRow (moreKnobs);
     division.slider.setBounds (length.slider.getBounds());
-
-    // ...et 4 petits en dessous (son, ou Gap + Gate quand ADVANCED est ouvert)
-    layoutSmallRow();
 
     if (help != nullptr)     help->setBounds (getLocalBounds());
     if (settings != nullptr) settings->setBounds (getLocalBounds());
@@ -1310,7 +1130,7 @@ SwellAudioProcessorEditor::SwellAudioProcessorEditor (SwellAudioProcessor& p)
         c->setSizeLimits (SwellMainView::designW * 3 / 4, SwellMainView::designH * 3 / 4,
                           SwellMainView::designW * 2,     SwellMainView::designH * 2);
     }
-    const float s = (float) SwellSettings::file().getDoubleValue ("uiScale", 1.0);
+    const float s = jlimit (0.75f, 2.0f, (float) SwellSettings::file().getDoubleValue ("uiScale", 1.0));
     setSize (roundToInt (SwellMainView::designW * s), roundToInt (SwellMainView::designH * s));
 }
 
@@ -1324,7 +1144,7 @@ void SwellAudioProcessorEditor::setTooltipsEnabled (bool b)
 {
     if (b && tooltipWindow == nullptr)
     {
-        tooltipWindow = std::make_unique<TooltipWindow> (this, 650);
+        tooltipWindow = std::make_unique<TooltipWindow> (this, 800);
         tooltipWindow->setLookAndFeel (&lnf);
     }
     else if (! b)

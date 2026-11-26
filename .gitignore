@@ -2,3 +2,7 @@ build/
 dist/
 .DS_Store
 /dist-licence/
+build-*/
+build*.log
+test-out*/
+backup-*/
