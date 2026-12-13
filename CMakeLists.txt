@@ -17,7 +17,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 add_subdirectory(JUCE)
 
-set(SWELL_FORMATS VST3 Standalone)
+set(SWELL_FORMATS VST3)
 if(APPLE)
     list(APPEND SWELL_FORMATS AU)
 endif()
