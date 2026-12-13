@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
+# Runtime MSVC statique (comme Swell-EQ) : pas de dépendance à VCRUNTIME140.dll / MSVCP140.dll chez le client.
+# Posé avant project() et FetchContent : JUCE et toutes les dépendances en héritent.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # Mac : binaire universel (Apple Silicon + Intel)
 if(APPLE)
@@ -6,14 +9,11 @@ if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 endif()
 
-project(SwellVerb VERSION 2.2.0)
+project(SwellVerb VERSION 2.3.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Windows : runtime C++ lié en statique, sinon crash au lancement sur les PC
-# qui ont un vieux Visual C++ Redistributable (MSVCP140.dll)
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 add_subdirectory(JUCE)
 include(FetchContent)
@@ -25,7 +25,7 @@ add_library(monocypher STATIC "${monocypher_SOURCE_DIR}/src/monocypher.c" "${mon
 target_include_directories(monocypher PUBLIC "${monocypher_SOURCE_DIR}/src" "${monocypher_SOURCE_DIR}/src/optional")
 set_target_properties(monocypher PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-set(SWELL_FORMATS VST3 Standalone)
+set(SWELL_FORMATS VST3)
 if(APPLE)
     list(APPEND SWELL_FORMATS AU)
 endif()
@@ -64,6 +64,9 @@ set(SWELL_DEFS
     SWELL_VERSION="${PROJECT_VERSION}")
 
 target_sources(SwellVerb PRIVATE ${SWELL_SOURCES} Source/Licence/SwellLicence.cpp)
+if(MSVC)
+    target_compile_options(SwellVerb PRIVATE /utf-8)
+endif()
 target_compile_definitions(SwellVerb PUBLIC ${SWELL_DEFS})
 target_link_libraries(SwellVerb
     PRIVATE monocypher juce::juce_cryptography
@@ -80,6 +83,9 @@ option(SWELL_BUILD_TESTS "Build offline render test" OFF)
 if(SWELL_BUILD_TESTS)
     juce_add_console_app(SwellTest PRODUCT_NAME "SwellTest")
     target_sources(SwellTest PRIVATE Tests/RenderTest.cpp ${SWELL_SOURCES} Source/Licence/SwellLicence.cpp)
+    if(MSVC)
+        target_compile_options(SwellTest PRIVATE /utf-8)
+    endif()
     target_compile_definitions(SwellTest PRIVATE ${SWELL_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(SwellTest
         PRIVATE

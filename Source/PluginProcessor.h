@@ -27,7 +27,7 @@ namespace ParamID
 }
 
 #ifndef SWELL_VERSION
- #define SWELL_VERSION "2.2.0"
+ #define SWELL_VERSION "2.3.0"
 #endif
 
 class SwellAudioProcessor : public juce::AudioProcessor,

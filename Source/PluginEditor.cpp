@@ -1,9 +1,9 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
+#include "SwellLang.h"
 
 using namespace juce;
 
-static String fr (const char* utf8) { return String (CharPointer_UTF8 (utf8)); }
 
 // ============================================================ Thème
 namespace
@@ -220,12 +220,13 @@ void SwellLookAndFeel::drawTooltip (Graphics& g, const String& text, int w, int 
 }
 
 // ============================================================ Onglets de caractère
-static const char* characterTips[] = {
-    "The original Swell v2 sound.",
-    "Small room. Tight rise that flams into the hit.",
-    "Big, dense hall. The all-rounder.",
-    "Bright, silky plate. Great on vocals and snares.",
-    "Huge, blurry wash that breathes in before the hit."
+// Infobulle de chaque caractère, dans l'ordre des valeurs du paramètre (classic, room, hall, plate, cloud)
+static const std::array<const char*, 3> characterTips[] = {
+    { "The original Swell v2 sound.", "Le son d'origine de Swell v2.", "El sonido original de Swell v2." },
+    { "Small room. Tight rise that flams into the hit.", "Petite pièce. Montée serrée qui vient flammer sur le coup.", "Sala pequeña. Subida corta que hace flam con el golpe." },
+    { "Big, dense hall. The all-rounder.", "Grande salle dense. La polyvalente.", "Sala grande y densa. La todoterreno." },
+    { "Bright, silky plate. Great on vocals and snares.", "Plate brillante et soyeuse. Idéale sur voix et caisses claires.", "Plate brillante y sedosa. Ideal en voces y cajas." },
+    { "Huge, blurry wash that breathes in before the hit.", "Nappe immense et floue qui inspire avant le coup.", "Nube enorme y difusa que respira antes del golpe." }
 };
 
 CharacterTabs::CharacterTabs (RangedAudioParameter& param)
@@ -263,7 +264,7 @@ int CharacterTabs::tabAt (int x) const
 String CharacterTabs::getTooltip()
 {
     const int c = tabAt (getMouseXYRelative().x);
-    return isPositiveAndBelow (c, (int) std::size (characterTips)) ? String (characterTips[c]) : String();
+    return isPositiveAndBelow (c, (int) std::size (characterTips)) ? swell::tr (characterTips[c][0], characterTips[c][1], characterTips[c][2]) : String();
 }
 
 void CharacterTabs::mouseDown (const MouseEvent& e)
@@ -365,11 +366,11 @@ void ClipView::paint (Graphics& g)
             drawWaveform (g, rise, wave, SwellColours::track.brighter (0.15f));
         g.setColour (SwellColours::text);
         g.setFont (FontOptions (15.0f));
-        g.drawText ("Drop a sample here", r.withTrimmedBottom (r.getHeight() * 0.5f - 2.0f).withTrimmedTop (r.getHeight() * 0.5f - 22.0f),
+        g.drawText (swell::tr ("Drop a sample here", "Dépose un sample ici", "Suelta un sample aquí"), r.withTrimmedBottom (r.getHeight() * 0.5f - 2.0f).withTrimmedTop (r.getHeight() * 0.5f - 22.0f),
                     Justification::centred);
         g.setColour (SwellColours::dim);
         g.setFont (FontOptions (13.0f));
-        g.drawText ("or click to load, or Capture your track", r.withTrimmedTop (r.getHeight() * 0.5f + 2.0f).withHeight (20.0f),
+        g.drawText (swell::tr ("or click to load, or Capture your track", "ou clique pour en charger un, ou capture ta piste", "o haz clic para cargar uno, o captura tu pista"), r.withTrimmedTop (r.getHeight() * 0.5f + 2.0f).withHeight (20.0f),
                     Justification::centred);
     }
 
@@ -448,7 +449,7 @@ void ActionButton::paintButton (Graphics& g, bool highlighted, bool down)
             break;
         case Icon::play:
             g.setColour (ink.withMultipliedAlpha (alpha));
-            if (getButtonText() == "Stop")
+            if ((bool) getProperties()["showStop"])   // état mis par l'éditeur, pas le texte affiché (traduit)
                 g.fillRoundedRectangle (icon.reduced (2.0f), 1.5f);
             else
             {
@@ -524,7 +525,7 @@ void OverlayPanel::resized()
     layoutContent (content);
 }
 
-HelpOverlay::HelpOverlay() : OverlayPanel ("How it works")
+HelpOverlay::HelpOverlay() : OverlayPanel (swell::tr ("How it works", "Mode d'emploi", "Cómo funciona"))
 {
     text.setMultiLine (true, true);
     text.setReadOnly (true);
@@ -533,7 +534,8 @@ HelpOverlay::HelpOverlay() : OverlayPanel ("How it works")
     text.setColour (TextEditor::backgroundColourId, SwellColours::panel);
     text.setColour (TextEditor::outlineColourId, Colours::transparentBlack);
     text.setBorder (BorderSize<int> (0));
-    const String help = fr (
+    // Titres : lignes courtes sans point (voir la boucle ci-dessous) ; garder cette règle en traduisant.
+    const String help = swell::tr (
         "Swell makes a reverse reverb: the reverb rises before your sound and stops right on its attack.\n\n"
         "Make a clip\n"
         "Drop a sample on the big area (or click it to load one). You can also press Capture, then play your track.\n"
@@ -552,7 +554,47 @@ HelpOverlay::HelpOverlay() : OverlayPanel ("How it works")
         "More\n"
         "Low cut, Gap (silence before the hit), Gate (chops the rise in rhythm), Depth and Smooth for the gate, Output.\n\n"
         "Tips\n"
-        "Double-click a knob to reset it. Cmd + drag for fine moves. Clips are saved in Music/Swell Reverse.");
+        "Double-click a knob to reset it. Cmd + drag for fine moves. Clips are saved in Music/Swell Reverse.",
+
+        "Swell crée une reverb inversée : la reverb monte avant ton son et s'arrête pile sur son attaque.\n\n"
+        "Créer un clip\n"
+        "Dépose un sample sur la grande zone (ou clique dessus pour en charger un). Tu peux aussi appuyer sur Capturer, puis lancer ta piste.\n"
+        "Tourne les boutons : le clip se met à jour tout seul. Écouter pour l'entendre.\n"
+        "Glisse le clip dans ta playlist et place sa fin pile là où ton son commence.\n\n"
+        "Ou en direct\n"
+        "Mets Swell sur une piste de ta console. Ton DAW compense la latence : la montée arrive avant chaque coup.\n\n"
+        "Les espaces\n"
+        "Room est serré, Hall est profond, Plate est brillant, Cloud est immense et flou. Classic est le son de Swell v2.\n\n"
+        "Les boutons\n"
+        "Durée : la longueur de la montée. Avec Sync, elle suit ton tempo (de 1/16 à 2 mesures).\n"
+        "Forme : bas = montée longue et lente. Haut = montée tardive qui aspire.\n"
+        "Timbre : de sombre à brillant.   Largeur : de mono à large.\n"
+        "Duck : la reverb s'efface pendant que ton son joue (en direct seulement).\n"
+        "Mix : 50 % = son + reverb pleine, 100 % = reverb seule (pour un envoi).\n\n"
+        "Plus\n"
+        "Coupe-bas, Écart (silence avant le coup), Gate (hache la montée en rythme), Profondeur et Douceur du gate, Sortie.\n\n"
+        "Astuces\n"
+        "Double-clic sur un bouton pour le remettre à sa valeur par défaut. Cmd + glisser pour un réglage fin. Les clips sont enregistrés dans Musique/Swell Reverse.",
+
+        "Swell crea una reverb inversa: la reverb sube antes de tu sonido y se detiene justo en su ataque.\n\n"
+        "Crear un clip\n"
+        "Suelta un sample en la zona grande (o haz clic en ella para cargar uno). También puedes pulsar Capturar y luego reproducir tu pista.\n"
+        "Gira los controles: el clip se actualiza solo. Escuchar para oírlo.\n"
+        "Arrastra el clip a tu playlist y coloca su final justo donde empieza tu sonido.\n\n"
+        "O en directo\n"
+        "Pon Swell en una pista del mezclador. Tu DAW compensa la latencia, así que la subida llega antes de cada golpe.\n\n"
+        "Los espacios\n"
+        "Room es corta, Hall es profunda, Plate es brillante, Cloud es enorme y difusa. Classic es el sonido de Swell v2.\n\n"
+        "Los controles\n"
+        "Duración: cuánto dura la subida. Con Sync activado, sigue tu tempo (de 1/16 a 2 compases).\n"
+        "Forma: bajo = subida larga y lenta. Alto = subida tardía que aspira.\n"
+        "Tono: de oscuro a brillante.   Anchura: de mono a amplio.\n"
+        "Duck: la reverb se aparta mientras suena tu sonido (solo en directo).\n"
+        "Mezcla: 50 % = sonido + reverb completa, 100 % = solo reverb (para un envío).\n\n"
+        "Más\n"
+        "Corte de graves, Pausa (silencio antes del golpe), Gate (corta la subida en ritmo), Profundidad y Suavidad del gate, Salida.\n\n"
+        "Consejos\n"
+        "Doble clic en un control para restablecerlo. Cmd + arrastrar para ajustes finos. Los clips se guardan en Música/Swell Reverse.");
     for (auto& line : StringArray::fromLines (help))
     {
         const bool heading = line.isNotEmpty() && line.length() < 18 && ! line.containsChar ('.');
@@ -569,14 +611,21 @@ void HelpOverlay::layoutContent (Rectangle<int> area)
     text.setBounds (area);
 }
 
-SettingsOverlay::SettingsOverlay() : OverlayPanel ("Settings")
+SettingsOverlay::SettingsOverlay() : OverlayPanel (swell::tr ("Settings", "Réglages", "Ajustes"))
 {
     setCardHeight (330);
+    // Noms des couleurs affichés en infobulle, dans l'ordre de SwellColours::swatches()
+    static const std::array<const char*, 3> colourNames[] {
+        { "Orange", "Orange", "Naranja" }, { "Red", "Rouge", "Rojo" }, { "Pink", "Rose", "Rosa" },
+        { "Purple", "Violet", "Morado" }, { "Blue", "Bleu", "Azul" }, { "Cyan", "Cyan", "Cian" },
+        { "Green", "Vert", "Verde" }, { "Gold", "Or", "Dorado" }, { "White", "Blanc", "Blanco" },
+    };
     for (auto& s : SwellColours::swatches())
     {
         auto* b = swatchButtons.add (new TextButton());
         const Colour c (s.argb);
-        b->setTooltip (fr (s.name));
+        const auto index = (size_t) swatchButtons.size() - 1;
+        b->setTooltip (index < std::size (colourNames) ? swell::tr (colourNames[index][0], colourNames[index][1], colourNames[index][2]) : String (s.name));
         b->setColour (TextButton::buttonColourId, c);
         b->onClick = [this, c] { currentAccent = c; if (onAccent) onAccent (c); repaint(); };
         addAndMakeVisible (b);
@@ -627,8 +676,8 @@ void SettingsOverlay::paint (Graphics& g)
     OverlayPanel::paint (g);
     g.setColour (SwellColours::dim);
     g.setFont (FontOptions (13.0f));
-    g.drawText ("Colour", colourLabel, Justification::centredLeft);
-    g.drawText ("Window size", scaleLabel, Justification::centredLeft);
+    g.drawText (swell::tr ("Colour", "Couleur", "Color"), colourLabel, Justification::centredLeft);
+    g.drawText (swell::tr ("Window size", "Taille de la fenêtre", "Tamaño de la ventana"), scaleLabel, Justification::centredLeft);
 
     // repère de la sélection courante
     g.setColour (SwellColours::text);
@@ -643,7 +692,7 @@ void SettingsOverlay::paint (Graphics& g)
     g.setFont (FontOptions (12.0f));
     auto bottom = getContentArea().removeFromBottom (36);
     g.drawText (info, bottom.removeFromTop (18), Justification::centredLeft);
-    g.drawText ("Swell Reverse Reverb  v" + String (SWELL_VERSION) + fr ("  ·  by @sevyondatracks"), bottom, Justification::centredLeft);
+    g.drawText ("Swell Reverse Reverb  v" + String (SWELL_VERSION) + String (CharPointer_UTF8 ("  \xc2\xb7  by @sevyondatracks")), bottom, Justification::centredLeft);
 }
 
 // ============================================================ Vue principale
@@ -652,30 +701,30 @@ SwellMainView::SwellMainView (SwellAudioProcessor& p, SwellLookAndFeel& l)
 {
     logoS = ImageCache::getFromMemory (BinaryData::logo_s_png, BinaryData::logo_s_pngSize);
 
-    setupKnob (length,     ParamID::length,     "Length", "How long the rise lasts, in seconds.");
-    setupKnob (division,   ParamID::division,   "Length", "How long the rise lasts, locked to your tempo.");
+    setupKnob (length,     ParamID::length,     swell::tr ("Length", "Durée", "Duración"), swell::tr ("How long the rise lasts, in seconds.", "Durée de la montée, en secondes.", "Duración de la subida, en segundos."));
+    setupKnob (division,   ParamID::division,   swell::tr ("Length", "Durée", "Duración"), swell::tr ("How long the rise lasts, locked to your tempo.", "Durée de la montée, calée sur ton tempo.", "Duración de la subida, sincronizada con tu tempo."));
     division.label.setVisible (false);
-    setupKnob (shape,      ParamID::shape,      "Shape",  "Low: long, slow rise. High: late rise that sucks in.");
-    setupKnob (tone,       ParamID::tone,       "Tone",   "Dark to bright.");
-    setupKnob (width,      ParamID::width,      "Width",  "Mono to wide stereo.");
-    setupKnob (duck,       ParamID::duck,       "Duck",   "Pushes the reverb down while your sound plays.");
-    setupKnob (mix,        ParamID::mix,        "Mix",    "50 %: sound + full reverb. 100 %: reverb only.");
-    setupKnob (lowCut,     ParamID::lowCut,     "Low cut", "Cleans the low end of the reverb.");
-    setupKnob (gap,        ParamID::gap,        "Gap",    "Short silence between the rise and the hit.");
-    setupKnob (gate,       ParamID::gate,       "Gate",   "Chops the rise in rhythm. Off = smooth rise.");
-    setupKnob (gateDepth,  ParamID::gateDepth,  "Depth",  "How hard the gate chops.");
-    setupKnob (gateSmooth, ParamID::gateSmooth, "Smooth", "0 %: hard cut. 100 %: soft wave.");
-    setupKnob (output,     ParamID::output,     "Output", "Output level (also used for clips).");
+    setupKnob (shape,      ParamID::shape,      swell::tr ("Shape", "Forme", "Forma"), swell::tr ("Low: long, slow rise. High: late rise that sucks in.", "Bas : montée longue et lente. Haut : montée tardive qui aspire.", "Bajo: subida larga y lenta. Alto: subida tardía que aspira."));
+    setupKnob (tone,       ParamID::tone,       swell::tr ("Tone", "Timbre", "Tono"), swell::tr ("Dark to bright.", "De sombre à brillant.", "De oscuro a brillante."));
+    setupKnob (width,      ParamID::width,      swell::tr ("Width", "Largeur", "Anchura"), swell::tr ("Mono to wide stereo.", "Du mono à la stéréo large.", "De mono a estéreo amplio."));
+    setupKnob (duck,       ParamID::duck,       "Duck", swell::tr ("Pushes the reverb down while your sound plays.", "Baisse la reverb pendant que ton son joue.", "Baja la reverb mientras suena tu sonido."));
+    setupKnob (mix,        ParamID::mix,        swell::tr ("Mix", "Mix", "Mezcla"), swell::tr ("50 %: sound + full reverb. 100 %: reverb only.", "50 % : son + reverb pleine. 100 % : reverb seule.", "50 %: sonido + reverb completa. 100 %: solo reverb."));
+    setupKnob (lowCut,     ParamID::lowCut,     swell::tr ("Low cut", "Coupe-bas", "Corte graves"), swell::tr ("Cleans the low end of the reverb.", "Nettoie le bas de la reverb.", "Limpia los graves de la reverb."));
+    setupKnob (gap,        ParamID::gap,        swell::tr ("Gap", "Écart", "Pausa"), swell::tr ("Short silence between the rise and the hit.", "Court silence entre la montée et le coup.", "Breve silencio entre la subida y el golpe."));
+    setupKnob (gate,       ParamID::gate,       "Gate", swell::tr ("Chops the rise in rhythm. Off = smooth rise.", "Hache la montée en rythme. Coupé = montée continue.", "Corta la subida en ritmo. Apagado = subida continua."));
+    setupKnob (gateDepth,  ParamID::gateDepth,  swell::tr ("Depth", "Profondeur", "Profundidad"), swell::tr ("How hard the gate chops.", "Intensité du gate.", "Intensidad del gate."));
+    setupKnob (gateSmooth, ParamID::gateSmooth, swell::tr ("Smooth", "Douceur", "Suavidad"), swell::tr ("0 %: hard cut. 100 %: soft wave.", "0 % : coupure franche. 100 % : vague douce.", "0 %: corte seco. 100 %: onda suave."));
+    setupKnob (output,     ParamID::output,     swell::tr ("Output", "Sortie", "Salida"), swell::tr ("Output level (also used for clips).", "Niveau de sortie (appliqué aussi aux clips).", "Nivel de salida (también para los clips)."));
 
     addAndMakeVisible (character);
 
-    syncButton.setTooltip ("Lock the rise length to your DAW tempo.");
+    syncButton.setTooltip (swell::tr ("Lock the rise length to your DAW tempo.", "Cale la durée de la montée sur le tempo du DAW.", "Sincroniza la duración de la subida con el tempo del DAW."));
     addAndMakeVisible (syncButton);
     syncAttachment = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, ParamID::sync, syncButton);
     syncButton.onStateChange = [this] { updateVisibility(); };
 
     moreButton.setClickingTogglesState (true);
-    moreButton.setTooltip ("Low cut, gap, gate and output.");
+    moreButton.setTooltip (swell::tr ("Low cut, gap, gate and output.", "Coupe-bas, écart, gate et sortie.", "Corte de graves, pausa, gate y salida."));
     moreButton.onClick = [this] { setMoreOpen (moreButton.getToggleState()); };
     addAndMakeVisible (moreButton);
 
@@ -697,18 +746,18 @@ SwellMainView::SwellMainView (SwellAudioProcessor& p, SwellLookAndFeel& l)
     presetButton.onClick = [this] { showPresetMenu(); };
     menuButton.onClick   = [this] { showMainMenu(); };
     presetButton.setTooltip ("Presets");
-    menuButton.setTooltip ("Save preset, folders, help, settings");
+    menuButton.setTooltip (swell::tr ("Save preset, folders, help, settings", "Enregistrer un preset, dossiers, aide, réglages", "Guardar preset, carpetas, ayuda, ajustes"));
 
     // Clip + actions
     addAndMakeVisible (clip);
     clip.onClickEmpty = [this] { chooseFile(); };
     captureButton.onClick = [this] { proc.toggleCapture(); };
-    captureButton.setTooltip ("Arm, then press play in your DAW. Recording starts on the first sound and stops with playback.");
+    captureButton.setTooltip (swell::tr ("Arm, then press play in your DAW. Recording starts on the first sound and stops with playback.", "Arme, puis lance la lecture dans ton DAW. L'enregistrement démarre au premier son et s'arrête avec la lecture.", "Arma y luego pulsa play en tu DAW. La grabación empieza con el primer sonido y se detiene con la reproducción."));
     playButton.onClick = [this] { proc.togglePreview(); };
-    playButton.setTooltip ("Listen to the clip, followed by your sound.");
+    playButton.setTooltip (swell::tr ("Listen to the clip, followed by your sound.", "Écoute le clip, suivi de ton son.", "Escucha el clip, seguido de tu sonido."));
     dragButton.setPrimary (true);
     dragButton.onDragOut = [this] { clip.startDrag(); };
-    dragButton.setTooltip ("Drag this into your playlist. The end of the clip lands on the hit.");
+    dragButton.setTooltip (swell::tr ("Drag this into your playlist. The end of the clip lands on the hit.", "Glisse ce bouton dans ta playlist. La fin du clip tombe sur le coup.", "Arrastra esto a tu playlist. El final del clip cae en el golpe."));
     for (auto* b : { &captureButton, &playButton, &dragButton })
         addAndMakeVisible (b);
 
@@ -775,7 +824,7 @@ void SwellMainView::updateVisibility()
     gateSmooth.label.setAlpha (gateOn ? 1.0f : 0.4f);
 
     // "More" signale le gate actif même fermé
-    const String moreText = (! moreOpen && gateOn) ? fr ("More  ·  gate on") : String ("More");
+    const String moreText = (! moreOpen && gateOn) ? swell::tr ("More  ·  gate on", "Plus  ·  gate actif", "Más  ·  gate activo") : swell::tr ("More", "Plus", "Más");
     if (moreButton.getButtonText() != moreText)
         moreButton.setButtonText (moreText);
 }
@@ -803,13 +852,13 @@ void SwellMainView::showPresetMenu()
     m.setLookAndFeel (&lnf);
     const auto current = proc.getCurrentPresetName();
     auto factory = proc.getFactoryPresetNames();
-    m.addSectionHeader ("Factory");
+    m.addSectionHeader (swell::tr ("Factory", "Usine", "De fábrica"));
     for (int i = 0; i < factory.size(); ++i)
         m.addItem (i + 1, factory[i], true, factory[i] == current);
     auto user = proc.getUserPresetNames();
     if (! user.isEmpty())
     {
-        m.addSectionHeader ("My presets");
+        m.addSectionHeader (swell::tr ("My presets", "Mes presets", "Mis presets"));
         for (int i = 0; i < user.size(); ++i)
             m.addItem (1000 + i, user[i], true, user[i] == current);
     }
@@ -826,15 +875,15 @@ void SwellMainView::showMainMenu()
 {
     PopupMenu m;
     m.setLookAndFeel (&lnf);
-    m.addItem (1, fr ("Save preset…"));
-    m.addItem (2, "Load a sample");
+    m.addItem (1, swell::tr ("Save preset…", "Enregistrer le preset…", "Guardar preset…"));
+    m.addItem (2, swell::tr ("Load a sample", "Charger un sample", "Cargar un sample"));
     m.addSeparator();
-    m.addItem (3, "Preview with the original sound", true, proc.getPreviewWithSource());
-    m.addItem (4, "Open clips folder");
-    m.addItem (5, "Open presets folder");
+    m.addItem (3, swell::tr ("Preview with the original sound", "Écouter avec le son d'origine", "Escuchar con el sonido original"), true, proc.getPreviewWithSource());
+    m.addItem (4, swell::tr ("Open clips folder", "Ouvrir le dossier des clips", "Abrir la carpeta de clips"));
+    m.addItem (5, swell::tr ("Open presets folder", "Ouvrir le dossier des presets", "Abrir la carpeta de presets"));
     m.addSeparator();
-    m.addItem (6, "How it works");
-    m.addItem (7, "Settings");
+    m.addItem (6, swell::tr ("How it works", "Mode d'emploi", "Cómo funciona"));
+    m.addItem (7, swell::tr ("Settings", "Réglages", "Ajustes"));
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (menuButton),
                      [this] (int id)
                      {
@@ -854,11 +903,11 @@ void SwellMainView::showMainMenu()
 
 void SwellMainView::savePresetDialog()
 {
-    auto* w = new AlertWindow ("Save preset", "Name", MessageBoxIconType::NoIcon, this);
+    auto* w = new AlertWindow (swell::tr ("Save preset", "Enregistrer le preset", "Guardar preset"), swell::tr ("Name", "Nom", "Nombre"), MessageBoxIconType::NoIcon, this);
     w->setLookAndFeel (&lnf);
     w->addTextEditor ("name", proc.getCurrentPresetName() == "Init" ? String() : proc.getCurrentPresetName());
-    w->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+    w->addButton (swell::tr ("Save", "Enregistrer", "Guardar"), 1, KeyPress (KeyPress::returnKey));
+    w->addButton (swell::tr ("Cancel", "Annuler", "Cancelar"), 0, KeyPress (KeyPress::escapeKey));
 
     Component::SafePointer<SwellMainView> safe (this);
     w->enterModalState (true, ModalCallbackFunction::create ([safe, w] (int result)
@@ -870,7 +919,7 @@ void SwellMainView::savePresetDialog()
 
 void SwellMainView::chooseFile()
 {
-    chooser = std::make_unique<FileChooser> ("Choose a sample", File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.m4a;*.ogg");
+    chooser = std::make_unique<FileChooser> (swell::tr ("Choose a sample", "Choisis un sample", "Elige un sample"), File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.m4a;*.ogg");
     chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
                           [this] (const FileChooser& fc)
                           {
@@ -893,8 +942,8 @@ void SwellMainView::showSettings()
     settings = std::make_unique<SettingsOverlay>();
     auto& pf = SwellSettings::file();
     settings->setCurrent (SwellColours::accent(), (float) pf.getDoubleValue ("uiScale", 1.0), pf.getBoolValue ("tooltips", true));
-    settings->setInfo ("Latency " + String (roundToInt (proc.getLatencyMs())) + fr (" ms  ·  rise ")
-                       + String (proc.getLengthSeconds(), 2) + fr (" s  ·  ") + String (proc.getHostBpm(), 1) + " BPM");
+    settings->setInfo (swell::tr ("Latency ", "Latence ", "Latencia ") + String (roundToInt (proc.getLatencyMs())) + swell::tr (" ms  ·  rise ", " ms  ·  montée ", " ms  ·  subida ")
+                       + String (proc.getLengthSeconds(), 2) + String (CharPointer_UTF8 (" s  \xc2\xb7  ")) + String (proc.getHostBpm(), 1) + " BPM");
     settings->onAccent   = [this] (Colour c) { applyAccent (c); };
     settings->onScale    = [this] (float s) { if (onScaleChange) onScaleChange (s); };
     settings->onTooltips = [this] (bool b) { if (onTooltipsChange) onTooltipsChange (b); };
@@ -983,10 +1032,10 @@ void SwellMainView::timerCallback()
         auto info = proc.getRenderInfo();
         clip.setClip (info.file, info.peaks);
         const bool ready = info.file.existsAsFile();
-        if (info.busy)       clip.setStatus (fr ("Rendering…"));
+        if (info.busy)       clip.setStatus (swell::tr ("Rendering…", "Rendu en cours…", "Renderizando…"));
         else if (ready)      clip.setStatus (info.file.getFileNameWithoutExtension());
         else                 clip.setStatus (info.status);
-        clip.setTooltip (ready ? "Drag the clip into your playlist. Its end lands on the hit." : String());
+        clip.setTooltip (ready ? swell::tr ("Drag the clip into your playlist. Its end lands on the hit.", "Glisse le clip dans ta playlist. Sa fin tombe sur le coup.", "Arrastra el clip a tu playlist. Su final cae en el golpe.") : String());
         playButton.setEnabled (ready);
         dragButton.setEnabled (ready);
     }
@@ -999,20 +1048,21 @@ void SwellMainView::timerCallback()
 
     // Pré-écoute
     const bool playing = proc.isPreviewPlaying();
-    const String playText = playing ? "Stop" : "Preview";
+    const String playText = playing ? swell::tr ("Stop", "Stop", "Parar") : swell::tr ("Preview", "Écouter", "Escuchar");
+    playButton.getProperties().set ("showStop", playing);
     if (playButton.getButtonText() != playText)
         playButton.setButtonText (playText);
     clip.setPlayhead (playing ? proc.getPreviewProgress() : -1.0f, proc.getPreviewClipFraction());
 
     // Capture
     ++blink;
-    String capText = "Capture";
+    String capText = swell::tr ("Capture", "Capturer", "Capturar");
     bool recording = false;
     switch (proc.getCaptureState())
     {
         case SwellAudioProcessor::CaptureState::idle:      break;
-        case SwellAudioProcessor::CaptureState::armed:     capText = (blink / 12) % 2 ? fr ("Waiting for play…") : fr ("Press play…"); break;
-        case SwellAudioProcessor::CaptureState::recording: capText = "Stop  " + String (proc.getCaptureSeconds(), 1) + " s"; recording = true; break;
+        case SwellAudioProcessor::CaptureState::armed:     capText = (blink / 12) % 2 ? swell::tr ("Waiting for play…", "Attente de lecture…", "Esperando play…") : swell::tr ("Press play…", "Lance la lecture…", "Pulsa play…"); break;
+        case SwellAudioProcessor::CaptureState::recording: capText = swell::tr ("Stop  ", "Stop  ", "Parar  ") + String (proc.getCaptureSeconds(), 1) + " s"; recording = true; break;
     }
     if (captureButton.getButtonText() != capText)
         captureButton.setButtonText (capText);

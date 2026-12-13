@@ -1,14 +1,18 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
+#include "SwellLang.h"
 
 namespace
 {
     // Divisions en temps (noires)
-    const juce::StringArray divisionNames { "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars" };
+    // Libellés affichés, dans la langue choisie (l'automation et les sessions gardent l'index)
+    juce::StringArray divisionNames() { return swell::tr ({ { "1/16", "1/16", "1/16" }, { "1/8", "1/8", "1/8" }, { "1/4", "1/4", "1/4" }, { "1/2", "1/2", "1/2" },
+                                                            { "1 bar", "1 mesure", "1 compás" }, { "2 bars", "2 mesures", "2 compases" } }); }
     constexpr double divisionBeats[] = { 0.25, 0.5, 1.0, 2.0, 4.0, 8.0 };
 
-    const juce::StringArray gateNames { "Off", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
+    juce::StringArray gateNames() { return swell::tr ({ { "Off", "Coupé", "Apagado" }, { "1/4", "1/4", "1/4" }, { "1/8", "1/8", "1/8" }, { "1/8T", "1/8T", "1/8T" },
+                                                        { "1/16", "1/16", "1/16" }, { "1/16T", "1/16T", "1/16T" }, { "1/32", "1/32", "1/32" } }); }
     constexpr double gateBeats[] = { 0.0, 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
 
     // Presets d'usine : (id, valeur réelle)
@@ -72,65 +76,65 @@ juce::AudioProcessorValueTreeState::ParameterLayout SwellAudioProcessor::createL
 
     auto secRange = NormalisableRange<float> (0.1f, 4.0f, 0.001f);
     secRange.setSkewForCentre (1.0f);
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::length, 1 }, "Length", secRange, 1.0f,
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::length, 1 }, swell::tr ("Length", "Durée", "Duración"), secRange, 1.0f,
         AudioParameterFloatAttributes().withLabel ("s")
             .withStringFromValueFunction ([] (float v, int) { return String (v, 2) + " s"; })));
 
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { ParamID::sync, 1 }, "Sync", true));
 
-    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::division, 1 }, "Division", divisionNames, 3));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::division, 1 }, swell::tr ("Division", "Division", "División"), divisionNames(), 3));
 
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::shape, 1 }, "Shape",
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::shape, 1 }, swell::tr ("Shape", "Forme", "Forma"),
         NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.55f,
         AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100)) + " %"; })));
 
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::tone, 1 }, "Tone",
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::tone, 1 }, swell::tr ("Tone", "Timbre", "Tono"),
         NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.6f,
         AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100)) + " %"; })));
 
     auto lcRange = NormalisableRange<float> (20.0f, 1000.0f, 1.0f);
     lcRange.setSkewForCentre (200.0f);
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::lowCut, 1 }, "Low Cut", lcRange, 180.0f,
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::lowCut, 1 }, swell::tr ("Low Cut", "Coupe-bas", "Corte de graves"), lcRange, 180.0f,
         AudioParameterFloatAttributes().withLabel ("Hz")
             .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " Hz"; })));
 
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::width, 1 }, "Width",
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::width, 1 }, swell::tr ("Width", "Largeur", "Anchura"),
         NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.85f,
         AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100)) + " %"; })));
 
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::gap, 1 }, "Gap",
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::gap, 1 }, swell::tr ("Gap", "Écart", "Pausa"),
         NormalisableRange<float> (0.0f, 500.0f, 1.0f), 0.0f,
         AudioParameterFloatAttributes().withLabel ("ms")
             .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " ms"; })));
 
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::mix, 1 }, "Mix",
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::mix, 1 }, swell::tr ("Mix", "Mix", "Mezcla"),
         NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.5f,
         AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100)) + " %"; })));
 
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::output, 1 }, "Output",
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::output, 1 }, swell::tr ("Output", "Sortie", "Salida"),
         NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
         AudioParameterFloatAttributes().withLabel ("dB")
             .withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " dB"; })));
 
-    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::gate, 1 }, "Gate", gateNames, 0));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::gate, 1 }, "Gate", gateNames(), 0));
 
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { ParamID::bypass, 1 }, "Bypass", false));
 
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::gateDepth, 1 }, "Gate Depth",
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::gateDepth, 1 }, swell::tr ("Gate Depth", "Profondeur gate", "Profundidad gate"),
         NormalisableRange<float> (0.0f, 1.0f, 0.001f), 1.0f,
         AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100)) + " %"; })));
 
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::gateSmooth, 1 }, "Gate Smooth",
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::gateSmooth, 1 }, swell::tr ("Gate Smooth", "Douceur gate", "Suavidad gate"),
         NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.3f,
         AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100)) + " %"; })));
 
-    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::character, 2 }, "Character",
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::character, 2 }, swell::tr ("Character", "Caractère", "Carácter"),
                                                          IRBuilder::characterNames(), (int) IRBuilder::hall));
 
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::duck, 2 }, "Duck",
@@ -570,7 +574,6 @@ void SwellAudioProcessor::rebuildPreviewFromLast()
 }
 
 // ============================================================ Mode Render
-static juce::String fr (const char* utf8) { return juce::String (juce::CharPointer_UTF8 (utf8)); }
 
 juce::File SwellAudioProcessor::getRenderFolder()
 {
@@ -584,19 +587,19 @@ void SwellAudioProcessor::toggleCapture()
     {
         if (captureBuffer.getNumSamples() == 0)
         {
-            setRenderStatus (fr ("Start playback once before capturing"), false);
+            setRenderStatus (swell::tr ("Start playback once before capturing", "Lance la lecture une fois avant de capturer", "Reproduce una vez antes de capturar"), false);
             return;
         }
         captureStopRequest.store (false);
         captureDone.store (false);
         captureWrite.store (0);
         captureState.store ((int) CaptureState::armed, std::memory_order_release);
-        setRenderStatus (fr ("Capture armed: start playback in your DAW"), false);
+        setRenderStatus (swell::tr ("Capture armed: start playback in your DAW", "Capture armée : lance la lecture dans ton DAW", "Captura armada: inicia la reproducción en tu DAW"), false);
     }
     else if (state == CaptureState::armed)
     {
         captureState.store ((int) CaptureState::idle);
-        setRenderStatus (fr ("Capture cancelled"), false);
+        setRenderStatus (swell::tr ("Capture cancelled", "Capture annulée", "Captura cancelada"), false);
     }
     else
     {
@@ -614,7 +617,7 @@ void SwellAudioProcessor::finishCapture()
     const int n = captureWrite.load();
     if (n < (int) (0.02 * currentSampleRate))
     {
-        setRenderStatus (fr ("Capture too short"), false);
+        setRenderStatus (swell::tr ("Capture too short", "Capture trop courte", "Captura demasiado corta"), false);
         return;
     }
     juce::AudioBuffer<float> src (2, n);
@@ -630,7 +633,7 @@ void SwellAudioProcessor::renderFromFile (const juce::File& f)
     std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (f));
     if (reader == nullptr)
     {
-        setRenderStatus (fr ("Unsupported format: ") + f.getFileName(), false);
+        setRenderStatus (swell::tr ("Unsupported format: ", "Format non pris en charge : ", "Formato no compatible: ") + f.getFileName(), false);
         return;
     }
     const auto maxLen = (juce::int64) (maxCaptureSeconds * reader->sampleRate);
@@ -649,7 +652,7 @@ void SwellAudioProcessor::renderFromBuffer (const juce::AudioBuffer<float>& sour
         ? juce::String (juce::roundToInt (hostBpm.load())) + "bpm"
         : juce::String (settings.lengthSamples / sr, 2) + "s";
 
-    setRenderStatus (fr ("Rendering…"), true);
+    setRenderStatus (swell::tr ("Rendering…", "Rendu en cours…", "Renderizando…"), true);
 
     auto srcCopy = std::make_shared<juce::AudioBuffer<float>> (source);
     lastSource      = srcCopy;
@@ -695,13 +698,13 @@ void SwellAudioProcessor::renderFromBuffer (const juce::AudioBuffer<float>& sour
             renderInfo.file = file;
             renderInfo.envelope = IRBuilder::envelope (res.clip, 160);
             renderInfo.peaks    = IRBuilder::peaks (res.clip, 900);
-            renderInfo.status = fr ("Transient at ") + juce::String (res.transientSample / sr, 2)
-                              + fr (" s  |  clip ") + juce::String (res.clip.getNumSamples() / sr, 2)
-                              + fr (" s: drop it right before the sound");
+            renderInfo.status = swell::tr ("Transient at ", "Transitoire à ", "Transitorio en ") + juce::String (res.transientSample / sr, 2)
+                              + swell::tr (" s  |  clip ", " s  |  clip ", " s  |  clip ") + juce::String (res.clip.getNumSamples() / sr, 2)
+                              + swell::tr (" s: drop it right before the sound", " s : place-le juste avant le son", " s: colócalo justo antes del sonido");
         }
         else
         {
-            renderInfo.status = fr ("Could not write the file to Music/Swell Reverse");
+            renderInfo.status = swell::tr ("Could not write the file to Music/Swell Reverse", "Impossible d'écrire le fichier dans Musique/Swell Reverse", "No se pudo escribir el archivo en Música/Swell Reverse");
         }
         ++renderVersion;
     });

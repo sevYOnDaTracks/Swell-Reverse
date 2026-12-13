@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
+#include "SwellLang.h"
 
 // ============================================================ Thème + réglages globaux
 namespace SwellColours
@@ -119,7 +120,7 @@ protected:
     virtual void layoutContent (juce::Rectangle<int>) {}
 private:
     juce::String title;
-    juce::TextButton closeButton { "Close" };
+    juce::TextButton closeButton { swell::tr ("Close", "Fermer", "Cerrar") };
     juce::Rectangle<int> card, content;
     int cardHeight = 0;
 };
@@ -148,7 +149,7 @@ protected:
     void layoutContent (juce::Rectangle<int>) override;
 private:
     juce::OwnedArray<juce::TextButton> swatchButtons, scaleButtons;
-    juce::ToggleButton tooltipToggle { "Show tooltips" };
+    juce::ToggleButton tooltipToggle { swell::tr ("Show tooltips", "Afficher les infobulles", "Mostrar ayudas") };
     juce::Rectangle<int> colourLabel, scaleLabel, otherLabel;
     juce::Colour currentAccent;
     float currentScale = 1.0f;
@@ -213,7 +214,7 @@ private:
 
     CharacterTabs character;
     juce::ToggleButton syncButton { "Sync" };
-    juce::ToggleButton moreButton { "More" };
+    juce::ToggleButton moreButton { swell::tr ("More", "Plus", "Más") };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> syncAttachment;
 
     // En-tête
@@ -221,9 +222,9 @@ private:
 
     // Clip + actions
     ClipView clip;
-    ActionButton captureButton { "Capture", ActionButton::Icon::record };
-    ActionButton playButton    { "Preview", ActionButton::Icon::play };
-    ActionButton dragButton    { "Drag to playlist", ActionButton::Icon::drag };
+    ActionButton captureButton { swell::tr ("Capture", "Capturer", "Capturar"), ActionButton::Icon::record };
+    ActionButton playButton    { swell::tr ("Preview", "Écouter", "Escuchar"), ActionButton::Icon::play };
+    ActionButton dragButton    { swell::tr ("Drag to playlist", "Glisser le clip", "Arrastrar el clip"), ActionButton::Icon::drag };
     std::unique_ptr<juce::FileChooser> chooser;
 
     juce::Rectangle<int> knobArea;
