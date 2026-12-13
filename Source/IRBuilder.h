@@ -3,6 +3,22 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <vector>
 
+namespace IRBuilder
+{
+    // Caractère de la reverb (= type de salle simulée avant inversion)
+    enum Character
+    {
+        classic = 0,   // l'algorithme v2 (bruit filtré) : gardé pour les anciens projets
+        room,          // petite pièce : réflexions précoces, montée serrée qui "claque" sur le transient
+        hall,          // grande salle : dense, profonde, légèrement modulée
+        plate,         // plaque : très diffuse, brillante, idéale sur les voix
+        cloud,         // nuage : énorme et flou, le souffle culmine juste avant le transient
+        numCharacters
+    };
+
+    inline juce::StringArray characterNames() { return { "Classic", "Room", "Hall", "Plate", "Cloud" }; }
+}
+
 // Paramètres qui définissent la réponse impulsionnelle (IR) inversée.
 struct IRSettings
 {
@@ -12,11 +28,13 @@ struct IRSettings
     float tone          = 0.5f; // 0 = sombre, 1 = brillant
     float lowCutHz      = 150.0f;
     float width         = 1.0f; // 0 = mono, 1 = stéréo large
+    int   character     = IRBuilder::hall;
 
     bool operator== (const IRSettings& o) const
     {
         return lengthSamples == o.lengthSamples && gapSamples == o.gapSamples
-            && shape == o.shape && tone == o.tone && lowCutHz == o.lowCutHz && width == o.width;
+            && shape == o.shape && tone == o.tone && lowCutHz == o.lowCutHz && width == o.width
+            && character == o.character;
     }
     bool operator!= (const IRSettings& o) const { return ! (*this == o); }
 };
@@ -31,4 +49,8 @@ namespace IRBuilder
 
     // Enveloppe (0..1) sur nbBins points, pour l'affichage.
     std::vector<float> envelope (const juce::AudioBuffer<float>& ir, int nbBins);
+
+    // Vraie forme d'onde pour l'affichage : (min, max) par colonne, normalisés sur le pic (-1..1).
+    // Taille = 2 * nbCols.
+    std::vector<float> peaks (const juce::AudioBuffer<float>& buf, int nbCols);
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "Licence/SwellLicence.h"
 #include <juce_dsp/juce_dsp.h>
 #include "IRBuilder.h"
 #include "SwellRenderer.h"
@@ -21,15 +22,21 @@ namespace ParamID
     static constexpr const char* gateDepth  = "gatedepth";
     static constexpr const char* gateSmooth = "gatesmooth";
     static constexpr const char* bypass     = "bypass";
+    static constexpr const char* character  = "character";
+    static constexpr const char* duck       = "duck";
 }
 
 #ifndef SWELL_VERSION
- #define SWELL_VERSION "2.1.0"
+ #define SWELL_VERSION "2.3.0"
 #endif
 
 class SwellAudioProcessor : public juce::AudioProcessor,
                             private juce::Timer
 {
+public:
+    // Licence Swell : partagée par toutes les instances ; silence tant que le plugin n'est pas activé.
+    juce::SharedResourcePointer<swell::Licence> licence;
+
 public:
     SwellAudioProcessor();
     ~SwellAudioProcessor() override;
@@ -65,6 +72,7 @@ public:
 
     // --- Pour l'interface ---
     std::vector<float> getDisplayEnvelope() const;
+    std::vector<float> getDisplayPeaks() const;
     int   getDisplayVersion() const   { return displayVersion.load(); }
     float getLengthSeconds() const    { return lengthSeconds.load(); }
     float getLatencyMs() const        { return latencyMs.load(); }
@@ -82,6 +90,7 @@ public:
     {
         juce::File file;
         std::vector<float> envelope;
+        std::vector<float> peaks;       // vraie forme d'onde (min, max par colonne)
         juce::String status;
         bool busy = false;
     };
@@ -155,11 +164,14 @@ private:
     std::atomic<float>* pGate       = nullptr;
     std::atomic<float>* pGateDepth  = nullptr;
     std::atomic<float>* pGateSmooth = nullptr;
+    std::atomic<float>* pCharacter  = nullptr;
+    std::atomic<float>* pDuck       = nullptr;
+    float duckEnv = 0.0f, duckAtt = 0.0f, duckRel = 0.0f;   // suiveur d'enveloppe du dry (ducking)
     double gateFreePhaseBeats = 0.0;
     SwellRenderer::GateSettings currentGateSettings() const;
 
     mutable juce::SpinLock displayLock;
-    std::vector<float>     displayEnv;
+    std::vector<float>     displayEnv, displayPeaks;
     std::atomic<int>       displayVersion { 0 };
     std::atomic<float>     lengthSeconds { 1.0f };
     std::atomic<float>     latencyMs { 0.0f };
